@@ -1,12 +1,24 @@
 #!/usr/bin/env node
 /**
- * BoltGrab Blog MCP Server (stdio, JSON-RPC 2.0, zero external dependencies).
- * Tools:
+ * BoltGrab Blog & Admin MCP Server (stdio, JSON-RPC 2.0, zero external dependencies).
+ *
+ * Local Blog Tools (website/src/content/blog/):
  *   - list_blog_posts
+ *   - read_blog_post
  *   - create_styled_blog_post (generates 1200x630 branded SVG cover + SEO frontmatter + markdown)
  *   - update_blog_post
  *   - delete_blog_post
  *   - build_website
+ *
+ * Remote Admin API Tools (BOLTGRAB_API_URL, requires BOLTGRAB_ADMIN_COOKIE env var):
+ *   - admin_me
+ *   - admin_stats
+ *   - admin_list_users
+ *   - admin_list_purchases
+ *   - admin_set_license_status
+ *   - admin_list_reviews
+ *   - admin_moderate_review
+ *   - admin_remote_blog (list | get | publish | delete)
  */
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync, unlinkSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -17,6 +29,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WEBSITE_DIR = path.resolve(__dirname, "..");
 const BLOG_DIR = path.join(WEBSITE_DIR, "src", "content", "blog");
 const COVER_DIR = path.join(WEBSITE_DIR, "public", "img", "blog");
+
+const API_BASE = (process.env.BOLTGRAB_API_URL || "https://api.boltgrab.online").replace(/\/$/, "");
+const ADMIN_COOKIE = (process.env.BOLTGRAB_ADMIN_COOKIE || "").trim();
 
 const slugify = (s) =>
   String(s)
@@ -78,19 +93,15 @@ function makeBrandedCoverSvg({ title, tag = "BoltGrab Guide", subtitle = "Window
   <rect width="1200" height="630" fill="url(#glow)"/>
   <rect x="0" y="0" width="1200" height="8" fill="#B2D959"/>
 
-  <!-- Decorative grid -->
   <circle cx="1040" cy="170" r="190" stroke="#B2D959" stroke-opacity="0.16" stroke-width="2"/>
   <circle cx="1040" cy="170" r="125" stroke="#FED24F" stroke-opacity="0.22" stroke-width="2"/>
   <path d="M1052 105l-46 68h36l-8 56 46-68h-36z" fill="#B2D959" fill-opacity="0.88"/>
 
-  <!-- Tag pill -->
   <rect x="80" y="88" width="${Math.max(180, tag.length * 14 + 48)}" height="44" rx="22" fill="#1E2536" stroke="#B2D959" stroke-opacity="0.45"/>
   <text x="106" y="117" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="20" font-weight="700" fill="#B2D959" letter-spacing="1">${escXml(tag.toUpperCase())}</text>
 
-  <!-- Title -->
   ${titleSvg}
 
-  <!-- Footer bar -->
   <line x1="80" y1="510" x2="1120" y2="510" stroke="#FFFFFF" stroke-opacity="0.12" stroke-width="2"/>
   <rect x="80" y="538" width="40" height="40" rx="10" fill="#B2D959"/>
   <path d="M103 546l-10 14h8l-2 12 10-14h-8z" fill="#08090E"/>
@@ -112,11 +123,47 @@ function parseFrontmatter(text) {
   return fm;
 }
 
+async function adminFetch(endpoint, { method = "GET", body } = {}) {
+  if (!ADMIN_COOKIE) {
+    throw new Error(
+      "BOLTGRAB_ADMIN_COOKIE is not set. Sign in at /admin/login/, copy your session cookie (e.g. 'fg_sess=...'), and set BOLTGRAB_ADMIN_COOKIE in the MCP server env."
+    );
+  }
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method,
+    headers: {
+      Cookie: ADMIN_COOKIE,
+      ...(body !== undefined ? { "Content-Type": "application/json" } : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const text = await res.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = { raw: text };
+  }
+  if (!res.ok) {
+    throw new Error(`Admin API ${res.status}: ${data.error || data.message || text}`);
+  }
+  return data;
+}
+
 const TOOLS = [
   {
     name: "list_blog_posts",
     description: "List all blog posts in website/src/content/blog with their slug, title, pubDate, tags, cover, and draft status.",
     inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "read_blog_post",
+    description: "Read the full frontmatter and markdown content of a blog post by slug.",
+    inputSchema: {
+      type: "object",
+      required: ["slug"],
+      properties: { slug: { type: "string", description: "Post slug (filename without .md)" } },
+    },
   },
   {
     name: "create_styled_blog_post",
@@ -147,7 +194,7 @@ const TOOLS = [
   },
   {
     name: "update_blog_post",
-    description: "Update an existing blog post's markdown body, draft status, tags, or updatedDate.",
+    description: "Update an existing blog post's markdown body, draft status, title, description, or updatedDate.",
     inputSchema: {
       type: "object",
       required: ["slug"],
@@ -179,9 +226,88 @@ const TOOLS = [
       },
     },
   },
+  {
+    name: "admin_me",
+    description: "Check authenticated BoltGrab admin identity, publishing mode, and pending reviews count.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "admin_stats",
+    description: "Get BoltGrab admin dashboard metrics (signups, revenue, licenses, daily series) for 7, 30, or 90 days.",
+    inputSchema: {
+      type: "object",
+      properties: { days: { type: "number", enum: [7, 30, 90], description: "Lookback window (default 30)" } },
+    },
+  },
+  {
+    name: "admin_list_users",
+    description: "Search or list registered BoltGrab users from the admin API.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "Search query (email or name)" },
+        page: { type: "number", description: "Page number (default 1)" },
+        all: { type: "boolean", description: "Return all users without pagination" },
+      },
+    },
+  },
+  {
+    name: "admin_list_purchases",
+    description: "List all BoltGrab Pro purchases and license keys from the admin API.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "admin_set_license_status",
+    description: "Revoke or restore a user's BoltGrab Pro license key via the admin API.",
+    inputSchema: {
+      type: "object",
+      required: ["keyId", "revoked"],
+      properties: {
+        keyId: { type: "string", description: "License key ID" },
+        revoked: { type: "boolean", description: "true to revoke, false to restore" },
+      },
+    },
+  },
+  {
+    name: "admin_list_reviews",
+    description: "List all user reviews (pending first) from the admin API.",
+    inputSchema: { type: "object", properties: {} },
+  },
+  {
+    name: "admin_moderate_review",
+    description: "Approve, reject, or delete a user review via the admin API.",
+    inputSchema: {
+      type: "object",
+      required: ["id", "action"],
+      properties: {
+        id: { type: "string", description: "Review ID" },
+        action: { type: "string", enum: ["approve", "reject", "delete"] },
+      },
+    },
+  },
+  {
+    name: "admin_remote_blog",
+    description: "Manage blog posts through the remote admin API (list, get, publish/update, or delete).",
+    inputSchema: {
+      type: "object",
+      required: ["action"],
+      properties: {
+        action: { type: "string", enum: ["list", "get", "publish", "delete"] },
+        slug: { type: "string", description: "Required for get, delete, or updating" },
+        title: { type: "string" },
+        description: { type: "string" },
+        body: { type: "string" },
+        tags: { type: "array", items: { type: "string" } },
+        draft: { type: "boolean" },
+        coverDataUrl: { type: "string", description: "Optional base64 image data URL for cover" },
+      },
+    },
+  },
 ];
 
-function handleToolCall(name, args = {}) {
+async function handleToolCall(name, args = {}) {
+  const jsonText = (obj) => ({ content: [{ type: "text", text: JSON.stringify(obj, null, 2) }] });
+
   if (name === "list_blog_posts") {
     mkdirSync(BLOG_DIR, { recursive: true });
     const files = readdirSync(BLOG_DIR).filter((f) => /\.mdx?$/.test(f));
@@ -196,7 +322,14 @@ function handleToolCall(name, args = {}) {
         draft: fm.draft === "true",
       };
     });
-    return { content: [{ type: "text", text: JSON.stringify(posts, null, 2) }] };
+    return jsonText(posts);
+  }
+
+  if (name === "read_blog_post") {
+    const slug = slugify(args.slug);
+    const mdPath = path.join(BLOG_DIR, `${slug}.md`);
+    if (!existsSync(mdPath)) throw new Error(`Post "${slug}.md" not found.`);
+    return { content: [{ type: "text", text: readFileSync(mdPath, "utf8") }] };
   }
 
   if (name === "create_styled_blog_post") {
@@ -237,29 +370,18 @@ ${draftLine}${faqLines}---
 ${String(args.body).trim()}
 `;
     writeFileSync(mdPath, content, "utf8");
-    return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(
-            { ok: true, slug, markdownPath: mdPath, coverPath, urlPath: `/blog/${slug}/`, draft: Boolean(args.draft) },
-            null,
-            2
-          ),
-        },
-      ],
-    };
+    return jsonText({ ok: true, slug, markdownPath: mdPath, coverPath, urlPath: `/blog/${slug}/`, draft: Boolean(args.draft) });
   }
 
   if (name === "update_blog_post") {
     const slug = slugify(args.slug);
     const mdPath = path.join(BLOG_DIR, `${slug}.md`);
     if (!existsSync(mdPath)) throw new Error(`Post "${slug}.md" not found.`);
-    let raw = readFileSync(mdPath, "utf8");
+    const raw = readFileSync(mdPath, "utf8");
     const m = raw.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
     if (!m) throw new Error("Invalid frontmatter in existing post.");
     let fmText = m[1];
-    let body = args.body !== undefined ? String(args.body).trim() : m[2].trim();
+    const body = args.body !== undefined ? String(args.body).trim() : m[2].trim();
 
     if (args.title !== undefined) fmText = fmText.replace(/^title:.*$/m, `title: ${JSON.stringify(args.title)}`);
     if (args.description !== undefined) fmText = fmText.replace(/^description:.*$/m, `description: ${JSON.stringify(args.description)}`);
@@ -278,7 +400,7 @@ ${String(args.body).trim()}
     }
 
     writeFileSync(mdPath, `---\n${fmText.trim()}\n---\n\n${body}\n`, "utf8");
-    return { content: [{ type: "text", text: JSON.stringify({ ok: true, slug, updatedDate: now }, null, 2) }] };
+    return jsonText({ ok: true, slug, updatedDate: now });
   }
 
   if (name === "delete_blog_post") {
@@ -288,7 +410,7 @@ ${String(args.body).trim()}
     unlinkSync(mdPath);
     const svgPath = path.join(COVER_DIR, `${slug}.svg`);
     if (existsSync(svgPath)) unlinkSync(svgPath);
-    return { content: [{ type: "text", text: JSON.stringify({ ok: true, deleted: slug }, null, 2) }] };
+    return jsonText({ ok: true, deleted: slug });
   }
 
   if (name === "build_website") {
@@ -305,12 +427,56 @@ ${String(args.body).trim()}
     return { content: [{ type: "text", text: `Website built successfully.\n${res.stdout.slice(-1200)}` }] };
   }
 
+  // ---- Remote Admin API tools ----
+  if (name === "admin_me") return jsonText(await adminFetch("/api/admin/me"));
+  if (name === "admin_stats") {
+    const days = [7, 30, 90].includes(Number(args.days)) ? Number(args.days) : 30;
+    return jsonText(await adminFetch(`/api/admin/stats?days=${days}`));
+  }
+  if (name === "admin_list_users") {
+    const qs = new URLSearchParams();
+    if (args.q) qs.set("q", String(args.q));
+    if (args.page) qs.set("page", String(args.page));
+    if (args.all) qs.set("all", "1");
+    return jsonText(await adminFetch(`/api/admin/users?${qs.toString()}`));
+  }
+  if (name === "admin_list_purchases") return jsonText(await adminFetch("/api/admin/purchases"));
+  if (name === "admin_set_license_status") {
+    return jsonText(await adminFetch("/api/admin/license", { method: "POST", body: { keyId: args.keyId, revoked: Boolean(args.revoked) } }));
+  }
+  if (name === "admin_list_reviews") return jsonText(await adminFetch("/api/admin/reviews"));
+  if (name === "admin_moderate_review") {
+    return jsonText(await adminFetch("/api/admin/reviews", { method: "POST", body: { id: args.id, action: args.action } }));
+  }
+  if (name === "admin_remote_blog") {
+    if (args.action === "list") return jsonText(await adminFetch("/api/admin/blog"));
+    if (args.action === "get") return jsonText(await adminFetch(`/api/admin/blog/post?slug=${encodeURIComponent(args.slug || "")}`));
+    if (args.action === "delete") return jsonText(await adminFetch("/api/admin/blog/delete", { method: "POST", body: { slug: args.slug } }));
+    if (args.action === "publish") {
+      return jsonText(
+        await adminFetch("/api/admin/blog", {
+          method: "POST",
+          body: {
+            slug: args.slug,
+            title: args.title,
+            description: args.description,
+            body: args.body,
+            tags: args.tags,
+            draft: Boolean(args.draft),
+            coverDataUrl: args.coverDataUrl,
+          },
+        })
+      );
+    }
+    throw new Error(`Invalid admin_remote_blog action: ${args.action}`);
+  }
+
   throw new Error(`Unknown tool: ${name}`);
 }
 
 let buffer = "";
 process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
+process.stdin.on("data", async (chunk) => {
   buffer += chunk;
   const lines = buffer.split(/\r?\n/);
   buffer = lines.pop() || "";
@@ -323,7 +489,7 @@ process.stdin.on("data", (chunk) => {
       continue;
     }
     const { id, method, params } = req;
-    if (id === undefined) continue; // notification
+    if (id === undefined) continue;
     try {
       if (method === "initialize") {
         send({
@@ -332,13 +498,13 @@ process.stdin.on("data", (chunk) => {
           result: {
             protocolVersion: "2024-11-05",
             capabilities: { tools: {} },
-            serverInfo: { name: "boltgrab-blog-mcp", version: "1.0.0" },
+            serverInfo: { name: "boltgrab-blog-admin-mcp", version: "1.1.0" },
           },
         });
       } else if (method === "tools/list") {
         send({ jsonrpc: "2.0", id, result: { tools: TOOLS } });
       } else if (method === "tools/call") {
-        const result = handleToolCall(params?.name, params?.arguments);
+        const result = await handleToolCall(params?.name, params?.arguments);
         send({ jsonrpc: "2.0", id, result });
       } else {
         send({ jsonrpc: "2.0", id, error: { code: -32601, message: `Method not found: ${method}` } });

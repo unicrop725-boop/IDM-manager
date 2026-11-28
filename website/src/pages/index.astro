@@ -20,7 +20,21 @@ const faqs = [
 ];
 
 const jsonLd = [
-  { "@context": "https://schema.org", "@type": "Organization", name: SITE.name, url: site + "/", logo: site + "/img/icon-256.png", email: SITE.supportEmail },
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: SITE.name,
+    url: site + "/",
+    logo: site + "/img/icon-256.png",
+    email: SITE.supportEmail,
+    sameAs: [
+      "https://www.threads.com/@boltgrab",
+      "https://www.instagram.com/boltgrab/",
+      "https://medium.com/@shaitaj54",
+      "https://dev.to/taj_shai_694f78c2277b923d",
+      "https://www.reddit.com/user/boltgrab0/",
+    ],
+  },
   { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, url: site + "/", inLanguage: SITE.language },
   {
     "@context": "https://schema.org",

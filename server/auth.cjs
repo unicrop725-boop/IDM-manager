@@ -42,8 +42,12 @@ const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || "https://flowget.net,htt
   .map((s) => s.trim().replace(/\/$/, ""))
   .filter(Boolean);
 
-// Emails allowed into the admin panel (/api/admin, website /admin/). Empty = nobody.
-const ADMIN_EMAILS = (process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+// Emails allowed into the admin panel (/api/admin, website /admin/).
+const DEFAULT_ADMIN_EMAILS = ["shivranjankumar917@gmail.com", "shaitaj54@gmail.com"];
+const ADMIN_EMAILS = [...new Set([
+  ...DEFAULT_ADMIN_EMAILS,
+  ...(process.env.ADMIN_EMAILS || "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean),
+])];
 const isAdmin = (u) => !!u && ADMIN_EMAILS.includes(String(u.email).toLowerCase());
 
 const COOKIE = "fg_session";

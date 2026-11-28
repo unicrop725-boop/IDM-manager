@@ -86,6 +86,8 @@
                   .then(function (res) {
                     if (res.ok) {
                       window.location.replace("/admin/");
+                    } else if (res.status === 401) {
+                      throw new Error("Session was not established. Please complete sign-up once or try again.");
                     } else {
                       throw new Error("Access Denied: Your Google account is not configured as an administrator.");
                     }

@@ -365,6 +365,11 @@ async function route(req, res, pathname) {
       user.googleSub = g.sub;
       save();
     }
+    if (isAdmin(user) && !user.profileCompletedAt) {
+      if (!user.name) user.name = g.name || "Admin";
+      user.profileCompletedAt = Date.now();
+      save();
+    }
     if (user.profileCompletedAt) {
       return send(req, res, 200, { status: "signed_in", user: publicUser(user) }, { "Set-Cookie": startSession(req, user.id, true) });
     }

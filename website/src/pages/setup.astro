@@ -1,0 +1,104 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE, buyHref } from "../config";
+
+// What to do after paying, in the order people do it. Everything here describes what the app and this site really do.
+const problems = [
+  { q: "The extension does not take over my downloads", a: `Keep ${SITE.name} running. The extension hands each download to ${SITE.name} on your own PC, so it needs the app to be open (it can sit in the background). Then reload the page and click the link again.` },
+  { q: "My license key will not activate", a: `Copy the key again from your purchase email (no spaces before or after it). “Not found” usually means a typo. “Not active” means the payment was refunded or the key was turned off. “Already active on the maximum number of PCs” means both slots are in use: open ${SITE.name} on one of them, choose Help > Activate License and press Deactivate. Still stuck? See <a href="/license/">Find your license</a>.` },
+  { q: "Windows shows a warning when I run the installer", a: `While an app is new, Windows SmartScreen can warn about software it has not seen often. Compare the installer's SHA-256 on the <a href="/download/">download page</a> with the file you downloaded, then choose <b>More info</b> and <b>Run anyway</b>.` },
+  { q: "A video will not download", a: `${SITE.name} downloads many video sites, with a quality menu, and sets up the components it needs the first time. Videos protected by DRM, such as paid streaming services, cannot be downloaded.` },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: `Set up ${SITE.name}`,
+    description: `Install ${SITE.name}, activate your license key, add the browser extension and start your first download.`,
+    step: [
+      { "@type": "HowToStep", name: "Install", text: `Download the ${SITE.name} installer for Windows 10 or 11, run it and follow the prompts.` },
+      { "@type": "HowToStep", name: "Activate your license", text: `Open ${SITE.name}, paste the license key from your purchase email and press Activate Access.` },
+      { "@type": "HowToStep", name: "Add the browser extension", text: "Install the extension in Chrome, Edge or Brave so clicked downloads open in BoltGrab." },
+      { "@type": "HowToStep", name: "Download something", text: "Click a download link in your browser, paste a link into BoltGrab, or copy a link and let BoltGrab offer to download it." },
+    ],
+  },
+];
+---
+<Base
+  title={`Set up ${SITE.name} in a few minutes`}
+  description={`Install ${SITE.name}, activate your license key, add the browser extension and start your first download. Takes a few minutes.`}
+  jsonLd={jsonLd}
+>
+  <link slot="head" rel="stylesheet" href={"/css/home.css?v=" + Date.now()} />
+  <link slot="head" rel="stylesheet" href={"/css/guide.css?v=" + Date.now()} />
+
+  <section class="page-head" style="padding-bottom: 8px;">
+    <div class="wrap">
+      <span class="eyebrow">Setup guide</span>
+      <h1>Set up {SITE.name} in a few minutes.</h1>
+      <p>Install it, activate your key, add the browser extension. Needs Windows 10 or 11 (64-bit). Haven't bought it yet? <a href={buyHref()} style="text-decoration:underline;text-underline-offset:3px;">Get {SITE.name} Pro · ${SITE.priceUsd}</a>.</p>
+    </div>
+  </section>
+
+  <section style="padding-top: 36px;">
+    <div class="wrap">
+      <div class="guide">
+        <div class="gstep">
+          <h2>Install</h2>
+          <p>Get the installer from the <a href="/download/">download page</a> and run it. Follow the prompts; it takes about a minute.</p>
+          <p>Windows may show a SmartScreen warning for a new app. If it does, check the installer's SHA-256 against the one on the download page, then choose <span class="ui">More info</span> and <span class="ui">Run anyway</span>.</p>
+        </div>
+
+        <div class="gstep">
+          <h2>Activate your license</h2>
+          <p>Open {SITE.name}. It asks for your license key first: paste the key from your purchase email and press <span class="ui">Activate Access</span>.</p>
+          <ul>
+            <li>One key works on up to 2 PCs.</li>
+            <li>Activating needs the internet once. After that {SITE.name} keeps working offline and re-checks the key from time to time.</li>
+            <li>Can't find the key? <a href="/license/">Find your license</a>.</li>
+          </ul>
+        </div>
+
+        <div class="gstep">
+          <h2>Add the browser extension</h2>
+          <p>The extension lets {SITE.name} take over downloads in Chrome, Edge and Brave, and passes along your login session so protected links still work. The <a href="/download/#extension">download page has four quick steps with pictures</a>.</p>
+        </div>
+
+        <div class="gstep">
+          <h2>Download something</h2>
+          <p>Any of these starts a download:</p>
+          <ul>
+            <li>Click a download link in your browser. {SITE.name} takes over.</li>
+            <li>Paste a link into the <span class="ui">Add Url</span> box at the top of {SITE.name}.</li>
+            <li>Copy a link, and {SITE.name} offers to download it.</li>
+          </ul>
+        </div>
+
+        <div class="gstep">
+          <h2>Make it yours</h2>
+          <p>Click <span class="ui">Options</span> in the toolbar to open Settings. The tabs are General, Connection, Proxy, Default Folders, After Download, Smart Features, Bandwidth, Safety and Video Tools.</p>
+          <p><span class="ui">Queues</span> and <span class="ui">Schedule</span> in the toolbar line downloads up and start them at night, then sleep, shut down or run a program when they finish.</p>
+        </div>
+
+        <div class="gstep">
+          <h2>Uninstall</h2>
+          <p>Open Windows Settings, go to Apps, choose {SITE.name} and press Uninstall. Uninstalling does not delete the files you downloaded.</p>
+        </div>
+      </div>
+
+      <div class="guide guide-more">
+        <h2>If something is not right</h2>
+        <div class="faq">
+          {problems.map((p) => (
+            <details>
+              <summary>{p.q}</summary>
+              <p set:html={p.a} />
+            </details>
+          ))}
+        </div>
+        <p class="fine" style="margin-top:22px;">Still stuck? Email <a href={`mailto:${SITE.supportEmail}`} style="text-decoration:underline;text-underline-offset:3px;">{SITE.supportEmail}</a> and say what you see.</p>
+      </div>
+    </div>
+  </section>
+</Base>

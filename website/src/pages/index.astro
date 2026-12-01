@@ -10,8 +10,11 @@ const site = Astro.site!.href.replace(/\/$/, "");
 
 // One list drives both the visible FAQ and the structured data. `html` may contain links; `text` is the plain version.
 const faqs = [
+  { q: "What is BoltGrab?", text: "BoltGrab is a download manager for Windows. It splits each file into many parts and downloads them at the same time, so large files finish sooner, and it carries on where it stopped if your connection drops. It also takes downloads over from Chrome, Edge and Brave.", html: "BoltGrab is a download manager for Windows. It splits each file into many parts and downloads them at the same time, so large files finish sooner, and it carries on where it stopped if your connection drops. It also takes downloads over from Chrome, Edge and Brave." },
+  { q: "How is it different from my browser's downloads?", text: "A browser downloads a file over one connection and often has to start again when it fails. BoltGrab uses up to 32 connections for each file, remembers every part it has finished, carries on after Wi-Fi drops, sleep or a restart, and checks the file before you open it.", html: "A browser downloads a file over one connection and often has to start again when it fails. BoltGrab uses up to 32 connections for each file, remembers every part it has finished, carries on after Wi-Fi drops, sleep or a restart, and checks the file before you open it." },
   { q: "Is there a free trial?", text: "No. BoltGrab is a paid app: one payment for a lifetime license, with no subscription. Every feature is included.", html: "No. BoltGrab is a paid app: one payment for a lifetime license, with no subscription. Every feature is included." },
-  { q: "How do I get and use my license key?", text: "After payment you receive your license key. Install BoltGrab, open Help > Activate License and paste the key. It is checked on your PC, so it does not need the internet.", html: "After payment you receive your license key. Install BoltGrab, open <b>Help &gt; Activate License</b> and paste the key. It is checked on your PC, so it does not need the internet." },
+  { q: "Do I need to create an account?", text: "No. There is nothing to sign up for. You pay on a secure Dodo Payments page, your license key is shown straight away and emailed to you, and you paste it into the app.", html: "No. There is nothing to sign up for. You pay on a secure Dodo Payments page, your license key is shown straight away and emailed to you, and you paste it into the app." },
+  { q: "How do I get and use my license key?", text: "After payment you receive your license key. Install BoltGrab, open Help > Activate License and paste the key. Activating needs the internet once; after that BoltGrab keeps working offline and re-checks the key from time to time. Lost it? Open the Find your license page.", html: "After payment you receive your license key. Install BoltGrab, open <b>Help &gt; Activate License</b> and paste the key. Activating needs the internet once; after that BoltGrab keeps working offline and re-checks the key from time to time. Lost it? <a href=\"/license/\">Find your license</a>." },
   { q: "Which browsers does it work with?", text: "The extension is built for Chrome, Edge and Brave. You can also paste a link into BoltGrab directly, or copy a link and let BoltGrab offer to download it.", html: "The extension is built for Chrome, Edge and Brave. You can also paste a link into BoltGrab directly, or copy a link and let BoltGrab offer to download it." },
   { q: "Can it download videos from websites?", text: "Yes, from many video sites, with a quality menu. BoltGrab sets up the components it needs by itself the first time. Videos protected by DRM, such as paid streaming services, are not downloaded.", html: "Yes, from many video sites, with a quality menu. BoltGrab sets up the components it needs by itself the first time. Videos protected by DRM, such as paid streaming services, are not downloaded." },
   { q: "Does BoltGrab collect my data?", text: "No ads and no tracking. Your downloads, queues and settings stay on your PC. A few optional features contact other services when you use them, for example the VirusTotal lookup and the speed test. The privacy page lists every one.", html: 'No ads and no tracking. Your downloads, queues and settings stay on your PC. A few optional features contact other services when you use them, for example the VirusTotal lookup and the speed test. The <a href="/privacy/">privacy page</a> lists every one.' },
@@ -54,7 +57,7 @@ const jsonLd = [
       "Video and audio downloads with a quality selector",
       "Smart resume after Wi-Fi drops, sleep or restarts",
       "Speed scheduling and bandwidth limits",
-      "Offline license activation",
+      "License key emailed after payment, no account needed",
     ],
     publisher: { "@type": "Organization", name: SITE.name, url: site + "/" },
     offers: { "@type": "Offer", price: SITE.priceUsd, priceCurrency: "USD", availability: "https://schema.org/InStock", url: site + "/pricing/" },
@@ -82,12 +85,12 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
     <div class="wrap">
       <span class="eyebrow"><i></i>Download manager for Windows</span>
       <h1>Downloads that don't give up.</h1>
-      <p class="lead">Split every file across many connections, carry on after any interruption, and take over downloads from your browser. Fast when the network is good, patient when it is not.</p>
+      <p class="lead">BoltGrab is a download manager for Windows. It splits every file across many connections, carries on after any interruption and takes over downloads from your browser. Fast when the network is good, patient when it is not.</p>
       <div class="cta-row">
         <a class="btn btn-primary" href="/#pricing">Get BoltGrab Pro · ${SITE.priceUsd}</a>
         <a class="btn btn-ghost" href="/#demo">Try the live demo</a>
       </div>
-      <p class="meta">One-time payment, lifetime license · No ads · No tracking</p>
+      <p class="meta">One-time payment, lifetime license · Windows 10 &amp; 11 · No account · No ads · No tracking</p>
 
       <Demo />
 
@@ -111,6 +114,30 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
   </section>
 
   <!-- ======================= Features (bento) ======================= -->
+  <!-- ======================= In plain words ======================= -->
+  <section id="plain" style="padding-top:0">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">In plain words</div>
+        <h2>What BoltGrab does, and what you do.</h2>
+      </div>
+      <div class="grid g3">
+        <article class="card">
+          <h3>The problem</h3>
+          <p>A normal download uses one connection. When it stalls, slows down or the link expires, the file stops and you often start again from zero.</p>
+        </article>
+        <article class="card">
+          <h3>What BoltGrab does</h3>
+          <p>It splits the file into parts and fetches them at the same time. A slow or silent connection hands its work to the others, every finished byte is remembered, and the file is checked before you open it.</p>
+        </article>
+        <article class="card">
+          <h3>What you do</h3>
+          <p>Install it, activate your key, add the browser extension. Then click download links the way you always do and BoltGrab takes over.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section id="features" style="padding-top:0">
     <div class="wrap">
       <div class="sec-head">
@@ -263,6 +290,26 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
   </section>
 
   <!-- ======================= Pricing ======================= -->
+  <!-- ======================= Made for Windows ======================= -->
+  <section id="made" style="padding-top:20px">
+    <div class="wrap">
+      <div class="rowsec" style="border-top:0">
+        <div class="t">
+          <div class="eyebrow">Made for Windows</div>
+          <h3>A real Windows app. Nothing to configure.</h3>
+          <p>Run the installer, activate your key, and it sits in the background ready for your next download. No account to sign up for, no ads, and nothing sent about what you download.</p>
+        </div>
+        <ul class="ticks" style="margin:0">
+          <li>Windows 10 or 11, 64-bit</li>
+          <li>One small installer{SITE.fileSize ? `, ${SITE.fileSize}` : ""}</li>
+          <li>SHA-256 checksum published on the download page, so you can verify it</li>
+          <li>Extension for Chrome, Edge and Brave</li>
+          <li>No account, no ads, no tracking</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
   <section id="pricing">
     <div class="wrap">
       <div class="sec-head center">
@@ -280,13 +327,18 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
           <h3>Everything included</h3>
           <ul class="ticks" style="margin:0">
             <li>Every feature, including Turbo Mode and video downloads</li>
-            <li>A license key after payment; it activates offline</li>
+            <li>A license key by email right after payment, no account needed</li>
             <li>One payment, no subscription and no renewals</li>
             <li>Windows 10 and 11</li>
           </ul>
           <a class="btn btn-primary" href={buyHref()}>Buy BoltGrab Pro</a>
           <p class="fine" style="margin-top:14px">Already bought it? <a href="/download/" style="text-decoration:underline;text-underline-offset:3px">Download the installer</a></p>
         </div>
+      </div>
+      <div class="grid g3 steps" style="margin-top:28px">
+        <div class="step"><h3>Pay once</h3><p class="fine">In a secure Dodo Payments checkout. No account to create. <a href="/terms/">Terms</a></p></div>
+        <div class="step"><h3>Get your key</h3><p class="fine">It appears straight after payment and comes by email too.</p></div>
+        <div class="step"><h3>Activate it</h3><p class="fine">Install BoltGrab, choose Help &gt; Activate License and paste the key. <a href="/setup/">Setup guide</a></p></div>
       </div>
     </div>
   </section>

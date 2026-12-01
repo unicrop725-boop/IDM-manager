@@ -1,5 +1,5 @@
 // Runs after "npm run build": writes the accounts API address (PUBLIC_API_URL) into dist/_headers,
-// so the sign-in pages are allowed to talk to it. With no address set, the placeholder is simply removed.
+// so the admin login, buy and thank-you pages are allowed to talk to it. With no address set, the placeholder is simply removed.
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 
 const file = "dist/_headers";
@@ -18,4 +18,4 @@ if (raw) {
   }
 }
 writeFileSync(file, readFileSync(file, "utf8").replaceAll("__API_ORIGIN__", origin));
-console.log(origin ? `Headers: sign-in pages may call ${origin}` : "Headers: PUBLIC_API_URL not set, sign-in pages are not connected to an accounts API.");
+console.log(origin ? `Headers: admin login, buy and thank-you pages may call ${origin}` : "Headers: PUBLIC_API_URL not set, those pages are not connected to the site API.");

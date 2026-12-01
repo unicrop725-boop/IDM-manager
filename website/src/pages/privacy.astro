@@ -36,13 +36,14 @@ const jsonLd = [
         <li>Your download list, queues, categories and settings are stored in a file on your PC.</li>
         <li>Passwords for downloads that need a login are kept in the Windows Credential Manager, not in that file.</li>
         <li>The browser extension sends links, file names and the cookies needed for a download only to BoltGrab on your own PC (the address 127.0.0.1). Cookies are not stored on disk by the extension.</li>
-        <li>Your license is checked on your PC against a digital signature. It does not need the internet.</li>
+        <li>Your license key is stored on your PC. BoltGrab keeps working without the internet for up to 14 days between license checks.</li>
         <li>BoltGrab does not send usage statistics or crash reports.</li>
       </ul>
 
       <h2>When BoltGrab contacts other services</h2>
       <p>Only for the things you ask it to do, or the optional features below.</p>
       <ul>
+        <li><b>License checks.</b> When you activate your key, and again every few hours while BoltGrab is online, it contacts Dodo Payments' license service (live.dodopayments.com) with your license key, an activation id and your PC's name, so that a refunded or turned-off key stops working and the limit of 2 PCs is enforced. Nothing else is sent.</li>
         <li><b>The downloads themselves.</b> BoltGrab connects to the websites you download from, just like a browser would.</li>
         <li><b>VirusTotal check (off by default).</b> If you add your own API key, BoltGrab sends the SHA-256 fingerprint of a finished file to VirusTotal. The file is never uploaded.</li>
         <li><b>Video components.</b> The first time a video needs them, BoltGrab downloads two small helper components from their publishers' official download sites (GitHub and gyan.dev) and verifies each against the publisher's checksum. The video component is refreshed about weekly unless you switch that off.</li>
@@ -53,10 +54,10 @@ const jsonLd = [
       <h2>This website</h2>
       <h3>Visit statistics (Google Analytics)</h3>
       <p>The public pages of this website (home, features, pricing, blog and this page) use Google Analytics 4 to count visits: which pages are read, roughly where visitors come from (country level), and what device and browser they use. Google sets cookies named <code>_ga</code> and <code>_ga_*</code> for this, and the page loads Google's script from googletagmanager.com. We have switched off Google's advertising features, so the data is not used for ad personalization. The statistics are used only to improve the website.</p>
-      <p>Analytics is not loaded on the sign-in, sign-up, account, purchase, thank-you or admin pages. It is also not loaded if your browser sends a Do Not Track or Global Privacy Control signal. You can also block it with a browser tracking-protection setting or an ad blocker. The BoltGrab app itself does not use Google Analytics.</p>
+      <p>Analytics is not loaded on the purchase, thank-you or admin pages. It is also not loaded if your browser sends a Do Not Track or Global Privacy Control signal. You can also block it with a browser tracking-protection setting or an ad blocker. The BoltGrab app itself does not use Google Analytics.</p>
 
-      <h3>Accounts and sign-in</h3>
-      <p>Only if you create an account or sign in: we set a session cookie so you stay signed in, the sign-in and sign-up pages load Google's sign-in button, and the phone-number field shows country flag images from flagcdn.com. Our hosting provider may keep standard server logs for security and reliability.</p>
+      <h3>Purchases and license keys</h3>
+      <p>{SITE.name} has no customer accounts. When you buy, you pay on a page run by our Merchant of Record, Dodo Payments, which collects your payment details and email address, generates your license key and emails it to you; we never see your card details. When you activate the key in the app, the app sends the key and your PC's name to Dodo's license service, and checks it again from time to time (for example to turn a refunded key off). Dodo's handling of that data is described in its own privacy policy. Our hosting provider may keep standard server logs for security and reliability.</p>
 
       <h2>Contact</h2>
       <p>Questions about privacy: <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a></p>

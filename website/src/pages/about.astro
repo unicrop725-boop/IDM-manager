@@ -1,0 +1,38 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE } from "../config";
+---
+<Base
+  title={`About ${SITE.name}`}
+  description={`What ${SITE.name} is for, how the guides on this site are written, how to check the installer, and how to contact us.`}
+>
+  <link slot="head" rel="stylesheet" href={"/css/home.css?v=" + Date.now()} />
+
+  <section class="page-head" style="padding-bottom: 8px;">
+    <div class="wrap">
+      <span class="eyebrow">About</span>
+      <h1>About {SITE.name}</h1>
+    </div>
+  </section>
+
+  <section style="padding-top: 28px;">
+    <div class="wrap">
+      <div class="prose">
+        <h2>What it is for</h2>
+        <p>{SITE.name} is for people whose downloads fail, stall or take too long. It splits every file across many connections, carries on after any interruption, and takes over downloads from Chrome, Edge and Brave on Windows 10 and 11.</p>
+
+        <h2>One payment, no account</h2>
+        <p>{SITE.name} Pro is a single payment for a lifetime license, with no subscription and nothing to sign up for. Payments and license keys are handled by Dodo Payments, our merchant of record. See <a href="/pricing/">Pricing</a> and <a href="/refund/">Refunds</a>.</p>
+
+        <h2>How the guides are written</h2>
+        <p>Each guide on the <a href="/blog/">blog</a> answers its question first, then shows what Windows or the browser does on its own before where a download manager helps. If a guide is wrong or out of date, email us and it gets fixed.</p>
+
+        <h2>Check what you download</h2>
+        <p>The <a href="/download/">download page</a> publishes the installer's size and SHA-256 checksum, so you can confirm the file you received is the one we released. {SITE.name} does not send usage statistics or crash reports; see the <a href="/privacy/">privacy page</a> for the few optional features that contact other services.</p>
+
+        <h2>Contact</h2>
+        <p>Questions, problems or ideas: <a href={`mailto:${SITE.supportEmail}`}>{SITE.supportEmail}</a>. You can also use the <a href="/contact/">contact page</a>.</p>
+      </div>
+    </div>
+  </section>
+</Base>

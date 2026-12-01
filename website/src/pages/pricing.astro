@@ -13,7 +13,7 @@ const faqs = [
   },
   {
     q: "How do I receive and activate my license key?",
-    a: `Right after checkout completes, your license key is shown on screen and saved to your ${SITE.name} account. Open ${SITE.name}, click Help → Activate License, and paste the key. It verifies offline.`,
+    a: `Right after you pay, your license key appears on the confirmation page and Dodo Payments emails it to you. Open ${SITE.name}, click Help → Activate License, and paste the key. If you lose it, open the license page on this website to find it again.`,
   },
   {
     q: "What features are included?",
@@ -68,7 +68,7 @@ const jsonLd = [
     <div class="wrap">
       <span class="eyebrow"><i></i>Pricing · Lifetime License</span>
       <h1>Pay once. Own {SITE.name} Pro.</h1>
-      <p class="lead">One payment of ${SITE.priceUsd} unlocks every feature for up to 2 Windows PCs — no subscriptions, no ads, and offline activation.</p>
+      <p class="lead">One payment of ${SITE.priceUsd} unlocks every feature for up to 2 Windows PCs — no subscriptions, no ads, and no account to create.</p>
     </div>
   </section>
 
@@ -88,7 +88,7 @@ const jsonLd = [
             <li>Browser extension for Chrome, Edge, Brave &amp; more</li>
             <li>Video &amp; audio downloads with quality selector</li>
             <li>Smart resume after Wi-Fi drops, sleep, or restarts</li>
-            <li>Offline Ed25519 license key — works without internet</li>
+            <li>License key emailed right after payment — no account needed</li>
             <li>All version 1.x updates included at no extra cost</li>
           </ul>
           <a class="btn btn-primary" href={buyHref()}>Buy {SITE.name} Pro · ${SITE.priceUsd}</a>
@@ -117,8 +117,8 @@ const jsonLd = [
               <circle cx="8" cy="15" r="4"/><path d="m11 12 8-8M16 7l3 3"/>
             </svg>
           </div>
-          <h2>Activates offline</h2>
-          <p>Your cryptographic Ed25519 key validates directly on your PC — no always-online DRM or tracking.</p>
+          <h2>No account needed</h2>
+          <p>Pay on a secure Dodo Payments page and your license key arrives by email straight away. No sign-up, no password, no tracking.</p>
         </article>
         <article class="card">
           <div class="ico s">
@@ -127,7 +127,7 @@ const jsonLd = [
             </svg>
           </div>
           <h2>Instant key delivery</h2>
-          <p>Checkout is powered by Dodo Payments. Your license key appears immediately after payment and stays in your account.</p>
+          <p>Checkout is powered by Dodo Payments. Your license key appears immediately after payment and is emailed to you by Dodo Payments.</p>
         </article>
       </div>
     </div>

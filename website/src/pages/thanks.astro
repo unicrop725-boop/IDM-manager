@@ -2,63 +2,56 @@
 import Base from "../layouts/Base.astro";
 import AuthShell from "../components/AuthShell.astro";
 import { SITE } from "../config";
+
+// Dodo Payments sends the buyer back here after paying, adding ?payment_id=...&status=succeeded&license_key=...&email=...
+// (public/js/thanks.js reads those). The key is also emailed by Dodo, so nothing here needs a server or an account.
 ---
 <Base title="Thank you" description="Your BoltGrab purchase." noindex bare bodyClass="authx">
   <link slot="head" rel="stylesheet" href={"/css/auth.css?v=" + Date.now()} />
   <AuthShell hint="Need help?" linkText="Contact support" linkHref={`mailto:${SITE.supportEmail}`}>
-    <div id="thanks" data-api={SITE.apiUrl}>
-      <section id="t-wait" class="view">
-        <span class="badge" aria-hidden="true"><span class="spin"></span></span>
-        <h1>Confirming your payment…</h1>
-        <p class="sub">This usually takes a few seconds. Please keep this page open.</p>
-      </section>
-
+    <div id="thanks">
       <section id="t-paid" class="view" hidden>
         <span class="badge ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>
         <h1>Thank you!</h1>
-        <p class="sub">Your payment is confirmed. Here is your BoltGrab Pro license key.</p>
-        <ul class="lic">
-          <li>
-            <div class="t" id="t-meta"></div>
-            <code id="t-key"></code>
-            <button class="soft" type="button" id="t-copy">Copy key</button>
-          </li>
-        </ul>
+        <p class="sub">Your payment is confirmed. Here is your {SITE.name} Pro license key. Dodo Payments has also emailed it to you<span id="t-to"></span>.</p>
+        <ul class="lic" id="t-keys"></ul>
         <ol class="steps how">
           <li><b>1</b><span>Install and open BoltGrab</span></li>
           <li><b>2</b><span>Go to <i>Help &gt; Activate License</i></span></li>
           <li><b>3</b><span>Paste your key and press Activate</span></li>
         </ol>
         <div class="row-btns">
-          <a class="soft link-btn" href="/download/">Download BoltGrab</a>
-          <a class="primary link-btn" href="/account/">My account</a>
+          <a class="soft link-btn" href="/license/">Lost your key later?</a>
+          <a class="primary link-btn" href="/download/">Download BoltGrab</a>
         </div>
       </section>
 
-      <section id="t-late" class="view" hidden>
-        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
-        <h1>Still confirming</h1>
-        <p class="sub">Your bank is taking a little longer. Your license key will appear on your <a href="/account/">account page</a> as soon as the payment clears, and Dodo Payments emails you a receipt. Nothing more is needed.</p>
+      <section id="t-email" class="view" hidden>
+        <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="m4 8 8 5.5L20 8"/></svg></span>
+        <h1>Check your email</h1>
+        <p class="sub">Your payment went through. Dodo Payments is emailing your license key<span id="t-to2"></span>. It usually arrives within a minute; look in spam if you do not see it.</p>
         <div class="row-btns">
-          <button class="soft" type="button" id="t-retry">Check again</button>
-          <a class="primary link-btn" href="/account/">My account</a>
+          <a class="soft link-btn" href="/license/">Find my license key</a>
+          <a class="primary link-btn" href="/download/">Download BoltGrab</a>
         </div>
       </section>
 
-      <section id="t-refund" class="view" hidden>
+      <section id="t-failed" class="view" hidden>
         <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.1"/></svg></span>
-        <h1>This payment was refunded</h1>
-        <p class="sub">The license for this order is no longer valid. You can buy again any time.</p>
-        <a class="primary link-btn" href="/buy/">Buy BoltGrab Pro</a>
+        <h1>The payment did not go through</h1>
+        <p class="sub">You have not been charged for a failed payment. You can try again, or use a different card or payment method.</p>
+        <div class="row-btns">
+          <a class="primary link-btn" href="/buy/">Try again</a>
+        </div>
       </section>
 
-      <section id="t-none" class="view" hidden>
+      <section id="t-none" class="view">
         <span class="badge" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5M12 16v.1"/></svg></span>
-        <h1>We could not find that order</h1>
-        <p class="sub">Open the link from your payment page again, or sign in to see your licenses.</p>
+        <h1>Nothing to show here</h1>
+        <p class="sub">This page appears after a purchase. If you already paid, your license key was emailed to you, and you can find it again any time.</p>
         <div class="row-btns">
-          <a class="soft link-btn" href="/buy/">Buy BoltGrab Pro</a>
-          <a class="primary link-btn" href="/signin/">Sign in</a>
+          <a class="soft link-btn" href="/buy/">Buy {SITE.name} Pro</a>
+          <a class="primary link-btn" href="/license/">Find my license key</a>
         </div>
       </section>
     </div>

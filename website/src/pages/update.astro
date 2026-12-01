@@ -1,0 +1,78 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE } from "../config";
+
+// Newest first. Add a new object at the TOP of this list for each release.
+const releases = [
+  {
+    version: SITE.version,
+    date: SITE.releaseDate,
+    latest: true,
+    title: "First release",
+    items: [
+      { tag: "New", head: "Many connections, smartly", text: "Files are split into parts and fetched in parallel, up to 32 connections. When one part is slow, another connection takes over its remaining work." },
+      { tag: "New", head: "Resume after anything", text: "Closed the app, lost Wi-Fi, or the PC crashed? Downloads wait for the network and continue from the last saved byte." },
+      { tag: "New", head: "Browser extension", text: "Works with Chrome, Edge and Brave. Click a link and BoltGrab takes over, with your login session passed along." },
+      { tag: "New", head: "Videos with a quality menu", text: "A Download button appears on videos, with a list of qualities and a recommended choice. HLS and DASH streams are joined for you." },
+      { tag: "New", head: "Queues, scheduling and bandwidth control", text: "Line downloads up, start them at night, limit speed by time of day, and sleep, shut down or run a program when they finish." },
+      { tag: "New", head: "Safety checks", text: "Warnings for programs and disguised files, plus an optional VirusTotal lookup that sends only the file's fingerprint." },
+      { tag: "New", head: "Bring your downloads along", text: "Import from IDM, JDownloader, Free Download Manager or your browser's history, and back up everything in one file." },
+      { tag: "New", head: "Torrents, FTP and more", text: "Magnet links, FTP, FTPS and SFTP, batch patterns, and a site grabber for whole folders." },
+    ],
+  },
+];
+
+const jsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    name: `${SITE.name} changelog`,
+    url: new URL("/update/", Astro.site).href,
+  },
+];
+---
+<Base
+  title={`${SITE.name} changelog`}
+  description={`Every version of ${SITE.name}, newest first, and how to get the latest one. Updates to version 1 are free for everyone who bought it.`}
+  jsonLd={jsonLd}
+>
+  <link slot="head" rel="stylesheet" href={"/css/home.css?v=" + Date.now()} />
+  <link slot="head" rel="stylesheet" href={"/css/guide.css?v=" + Date.now()} />
+
+  <section class="page-head" style="padding-bottom: 8px;">
+    <div class="wrap">
+      <span class="eyebrow">What is new</span>
+      <h1>Changelog</h1>
+      <p>Every version of {SITE.name}, newest first. Updates to version 1 are free for everyone who bought it.</p>
+    </div>
+  </section>
+
+  <section style="padding-top: 28px;">
+    <div class="wrap">
+      <div style="max-width: 900px;">
+        {releases.map((r) => (
+          <article class="rel" id={`v${r.version}`}>
+            <div class="rel-head">
+              <h2>{r.version}</h2>
+              {r.date && <time>{r.date}</time>}
+              {r.latest && <span class="rel-tag">Latest</span>}
+            </div>
+            <div>
+              <h3 style="font-size:20px;margin-bottom:16px;">{r.title}</h3>
+              <ul class="rel-list">
+                {r.items.map((i) => (
+                  <li><span class={"chip" + (i.tag === "Improved" ? " imp" : i.tag === "Fixed" ? " fix" : "")}>{i.tag}</span><span><b>{i.head}.</b> {i.text}</span></li>
+                ))}
+              </ul>
+            </div>
+          </article>
+        ))}
+      </div>
+
+      <div class="prose" style="margin-top: 24px;">
+        <h2>Get the new version</h2>
+        <p>{SITE.name} has no automatic updater yet. When a new version is released it is listed here. Choose <b>Help &rarr; Check for Updates</b> in the app to open the <a href="/download/">download page</a>, download the newest installer and run it. Your license key keeps working for every 1.x update.</p>
+      </div>
+    </div>
+  </section>
+</Base>

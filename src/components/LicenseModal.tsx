@@ -37,7 +37,7 @@ export default function LicenseModal({ status, onClose, onRefreshStatus, require
         setSuccessMsg("BoltGrab Lifetime Pro successfully activated! Enjoy unlimited speed and features.");
         await onRefreshStatus();
       } else {
-        setError("Invalid license key signature.");
+        setError("That license key could not be activated. Check it and try again.");
       }
     } catch (err: any) {
       setError(typeof err === "string" ? err : err.message || "Failed to activate license.");
@@ -79,12 +79,12 @@ export default function LicenseModal({ status, onClose, onRefreshStatus, require
               <Key className="h-6 w-6 text-[#4B7E31]" strokeWidth={2.5} />
             </div>
             <h1 className="mt-6 text-center text-[26px] font-bold leading-tight tracking-tight">
-              Access your account
+              Activate BoltGrab
               <br />
-              with a license key
+              with your license key
             </h1>
             <p className="mt-4 text-center text-[13px] leading-snug text-[#71717a]">
-              Enter your license key to unlock full access to the app. One key works on up to 2 PCs.
+              Enter the license key from your purchase email to unlock full access. One key works on up to 2 PCs.
             </p>
 
             {error && (
@@ -132,7 +132,15 @@ export default function LicenseModal({ status, onClose, onRefreshStatus, require
 
             <p className="mt-6 text-center text-[12px] text-[#52525b]">
               Lost your license key?{" "}
-              <span className="font-medium text-[#4B7E31]">support@boltgrab.online</span>
+              <button
+                type="button"
+                onClick={() => {
+                  api.openUrl("https://boltgrab.online/license/").catch(() => window.open("https://boltgrab.online/license/", "_blank", "noopener"));
+                }}
+                className="font-medium text-[#4B7E31] underline underline-offset-2 hover:text-[#3b6027]"
+              >
+                Find it here
+              </button>
             </p>
 
             {/* No key yet: price in the buyer's currency (₹ in India, converted elsewhere) */}
@@ -268,7 +276,7 @@ export default function LicenseModal({ status, onClose, onRefreshStatus, require
                   type="text"
                   value={licenseKeyInput}
                   onChange={(e) => setLicenseKeyInput(e.target.value)}
-                  placeholder="FG1.eyJrZXlJZCI6... (Paste your key)"
+                  placeholder="Paste your license key"
                   className="w-full h-9 px-3 rounded-xl bg-[var(--bg-app)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-mono text-[11px] focus:outline-none focus:border-purple-500/50"
                 />
               </div>
@@ -278,7 +286,7 @@ export default function LicenseModal({ status, onClose, onRefreshStatus, require
                 className="w-full h-9 rounded-xl gradient-accent text-white font-medium hover:opacity-90 disabled:opacity-40 transition flex items-center justify-center gap-1.5 shadow-sm"
               >
                 <Key size={14} />
-                <span>{loading ? "Verifying..." : "Activate Offline License"}</span>
+                <span>{loading ? "Verifying..." : "Activate License"}</span>
               </button>
             </form>
           )}

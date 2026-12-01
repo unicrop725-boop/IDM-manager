@@ -1,43 +1,47 @@
 // src-tauri/src/licensing.rs
-//! Secure multi-location 30-day trial & Ed25519 offline license verification.
+//! BoltGrab licensing, handled by Dodo Payments.
+//!
+//! Dodo generates the license key and emails it when someone pays, enforces the activation limit (set on the
+//! License Key entitlement in the Dodo dashboard: 2 PCs), and turns the key off on a refund or lost dispute. The app
+//! only talks to Dodo's three public license endpoints, which need no API key:
+//!   POST /licenses/activate    { license_key, name }                          -> 201 { id: "lki_...", customer, product }
+//!   POST /licenses/validate    { license_key, license_key_instance_id }       -> 200 { valid }
+//!   POST /licenses/deactivate  { license_key, license_key_instance_id }       -> 200
+//! Docs: https://docs.dodopayments.com/features/license-keys
+//!
+//! Dodo's license endpoints work for EVERY merchant's keys, so activation checks that the key belongs to this
+//! product (`DODO_PRODUCT_ID`), or a key bought for some other app would unlock BoltGrab.
 
 use std::fs;
 use std::path::PathBuf;
 use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use base64::Engine;
-use ring::signature::{UnparsedPublicKey, ED25519};
 use serde::{Deserialize, Serialize};
 
 use crate::db::Db;
 
-/// Embedded Ed25519 Public Key for BoltGrab Offline License Verification
-pub const PUBLIC_KEY_HEX: &str = "ded7e146d3187012e95c8a8913f5be710c6cafd0a741511f6185cf4879a9f796";
+/// The Dodo product that sells BoltGrab Pro (`pdt_...`, Dodo dashboard > Products). A license key is accepted only if it
+/// belongs to this product. Test-mode and live-mode products have different ids: put the LIVE one here for releases
+/// (debug builds can override it with `FLOWGET_DODO_PRODUCT_ID`). While it is empty, activation refuses every key.
+pub const DODO_PRODUCT_ID: &str = "";
+
+/// Dodo's live API host (license keys bought for real). Test-mode keys live on https://test.dodopayments.com.
+pub const DODO_LIVE_API: &str = "https://live.dodopayments.com";
 
 pub const TRIAL_DURATION_SECS: u64 = 30 * 86400; // 30 Days
 
-/// How long a license keeps working without the license server confirming it. A key that was never confirmed (for
-/// example a forged one, with the signing key exposed) stops working after this long; a genuine key is confirmed on
-/// the first online start and then re-confirmed regularly, so honest users never notice. Change here to taste.
+/// How long a license keeps working without Dodo confirming it. A genuine key is confirmed at activation and then
+/// re-confirmed regularly while the PC is online, so honest users never notice; a PC that stays offline longer than this
+/// drops back to the free mode until it connects again. Change here to taste.
 pub const LICENSE_GRACE_SECS: u64 = 14 * 86400;
 
 /// Mixed into the seal on the "last confirmed" stamp. It stops people editing the database to extend the grace
 /// period; it cannot stop someone who patches the program itself (nothing running on their PC can).
 const SEAL_SECRET: &[u8] = b"flowget-license-seal-v1/6c1e0a52b7f84d39a0b2c5e18f7d3a94";
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct LicensePayload {
-    pub key_id: String,
-    pub email: String,
-    pub tier: String,
-    #[serde(default)]
-    pub max_devices: u32,
-    #[serde(default)]
-    pub issued_at: u64,
-}
+/// The only plan: one payment, lifetime.
+const LICENSE_TIER: &str = "lifetime";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,7 +57,7 @@ pub struct TrialAndLicenseStatus {
     pub license_key: Option<String>,
     pub license_email: Option<String>,
     pub license_tier: Option<String>,
-    /// Why the license stopped working on its own (refunded, or its slot went to another PC). Shown in the UI.
+    /// Why the license stopped working on its own (refunded, or not confirmed for a while). Shown in the UI.
     #[serde(default)]
     pub license_notice: Option<String>,
 }
@@ -74,41 +78,6 @@ fn decode_hex(hex_str: &str) -> Result<Vec<u8>, String> {
                 .map_err(|e| format!("Invalid hex character at {i}: {e}"))
         })
         .collect()
-}
-
-/// Verify Ed25519 license key offline
-pub fn verify_offline_license(license_key: &str) -> Result<LicensePayload, String> {
-    verify_with(license_key, PUBLIC_KEY_HEX)
-}
-
-fn verify_with(license_key: &str, public_key_hex: &str) -> Result<LicensePayload, String> {
-    let parts: Vec<&str> = license_key.trim().split('.').collect();
-    if parts.len() != 3 || parts[0] != "FG1" {
-        return Err("Invalid license key format. Expected FG1.<payload>.<sig>".to_string());
-    }
-
-    let payload_b64 = parts[1];
-    let sig_b64 = parts[2];
-
-    let payload_bytes = URL_SAFE_NO_PAD
-        .decode(payload_b64)
-        .map_err(|e| format!("Failed to decode license payload: {e}"))?;
-
-    let sig_bytes = URL_SAFE_NO_PAD
-        .decode(sig_b64)
-        .map_err(|e| format!("Failed to decode license signature: {e}"))?;
-
-    let pub_bytes = decode_hex(public_key_hex)?;
-    let public_key = UnparsedPublicKey::new(&ED25519, &pub_bytes);
-
-    public_key
-        .verify(payload_b64.as_bytes(), &sig_bytes)
-        .map_err(|_| "Cryptographic license signature verification failed. Invalid or forged key.".to_string())?;
-
-    let payload: LicensePayload = serde_json::from_slice(&payload_bytes)
-        .map_err(|e| format!("Corrupted license metadata: {e}"))?;
-
-    Ok(payload)
 }
 
 // ----------------- Multi-Location Trial Persistence -----------------
@@ -240,7 +209,7 @@ pub async fn get_or_init_trial_start(db: &Db) -> u64 {
 
 /// Evaluate current trial and license status
 pub async fn get_status(db: &Db) -> TrialAndLicenseStatus {
-    get_status_with(db, PUBLIC_KEY_HEX).await
+    get_status_with(db).await
 }
 
 /// Settings the license decides. They change only through their own commands (which look at the license): letting
@@ -248,6 +217,7 @@ pub async fn get_status(db: &Db) -> TrialAndLicenseStatus {
 /// Turbo or 32 connections, or overwrite the license bookkeeping.
 pub const PROTECTED_SETTINGS: &[&str] = &[
     "license_key",
+    "license_instance_id",
     "license_email",
     "license_tier",
     "license_notice",
@@ -267,39 +237,37 @@ pub fn is_protected_setting(key: &str) -> bool {
 /// The engine enforces them itself, so saved settings, restored downloads and any caller stay inside them. Call it at
 /// start-up and whenever the license changes.
 pub async fn enforce_on_engine(db: &Db, engine: &flowget_engine::Engine) -> TrialAndLicenseStatus {
-    enforce_with(db, engine, PUBLIC_KEY_HEX).await
+    enforce_with(db, engine).await
 }
 
-async fn enforce_with(db: &Db, engine: &flowget_engine::Engine, public_key_hex: &str) -> TrialAndLicenseStatus {
-    let st = get_status_with(db, public_key_hex).await;
+async fn enforce_with(db: &Db, engine: &flowget_engine::Engine) -> TrialAndLicenseStatus {
+    let st = get_status_with(db).await;
     engine.set_limits(st.max_connections, st.turbo_mode_allowed);
     st
 }
 
-async fn get_status_with(db: &Db, public_key_hex: &str) -> TrialAndLicenseStatus {
+async fn get_status_with(db: &Db) -> TrialAndLicenseStatus {
     let now = current_timestamp();
     let trial_start = 0u64;
 
-    // Check license in DB
-    let saved_key: Option<String> = db.get_setting("license_key").await;
+    let saved_key: Option<String> = db.get_setting("license_key").await.filter(|k| !k.is_empty());
+    let instance: Option<String> = db.get_setting("license_instance_id").await.filter(|k| !k.is_empty());
     let mut is_licensed = false;
-    let mut license_email = None;
-    let mut license_tier = None;
     let mut needs_online_check = false;
+    let mut needs_new_key = false;
 
     if let Some(ref key) = saved_key {
-        if !key.is_empty() {
-            if let Ok(payload) = verify_with(key, public_key_hex) {
-                // A genuine signature is not enough: the license server must have confirmed this key on this PC
-                // within the grace period (see LICENSE_GRACE_SECS).
-                if confirmed_recently(db, key, now).await {
-                    is_licensed = true;
-                    license_email = Some(payload.email);
-                    license_tier = Some(payload.tier);
-                } else {
-                    needs_online_check = true;
-                }
+        if instance.is_some() {
+            // A stored key is not enough: Dodo must have confirmed it on this PC within the grace period
+            // (see LICENSE_GRACE_SECS). The stamp is sealed to this PC and key, so editing the database cannot fake it.
+            if confirmed_recently(db, key, now).await {
+                is_licensed = true;
+            } else {
+                needs_online_check = true;
             }
+        } else {
+            // A key from before licensing moved to Dodo (it was never activated with an instance id).
+            needs_new_key = true;
         }
     }
 
@@ -314,6 +282,9 @@ async fn get_status_with(db: &Db, public_key_hex: &str) -> TrialAndLicenseStatus
     let turbo_mode_allowed = is_licensed;
     let media_download_allowed = is_licensed;
 
+    let license_email = if is_licensed { db.get_setting("license_email").await.filter(|e| !e.is_empty()) } else { None };
+    let license_tier = if is_licensed { Some(LICENSE_TIER.to_string()) } else { None };
+
     TrialAndLicenseStatus {
         is_licensed,
         is_trial,
@@ -327,9 +298,13 @@ async fn get_status_with(db: &Db, public_key_hex: &str) -> TrialAndLicenseStatus
         license_email,
         license_tier,
         license_notice: db.get_setting("license_notice").await.filter(|n| !n.is_empty()).or_else(|| {
-            needs_online_check.then(|| {
-                "Your license could not be confirmed online for a while. Connect to the internet and it will be checked again automatically.".to_string()
-            })
+            if needs_new_key {
+                Some("BoltGrab licensing has moved to a new system. Enter the license key from your purchase email to continue.".to_string())
+            } else {
+                needs_online_check.then(|| {
+                    "Your license could not be confirmed online for a while. Connect to the internet and it will be checked again automatically.".to_string()
+                })
+            }
         }),
     }
 }
@@ -377,32 +352,6 @@ async fn confirmed_recently(db: &Db, license_key: &str, now: u64) -> bool {
     }
 }
 
-// ----------------- Online check: device limit and refunds -----------------
-//
-// The key itself is always verified offline (above), so the app keeps working without internet. On top of that the
-// license server is asked to register this PC (max 2 per key) and to say whether the key was refunded. Only a clear
-// "no" (HTTP 403) takes the license away; being offline, or a server hiccup, never does.
-
-/// Where the license server lives.
-pub const DEFAULT_LICENSE_API: &str = "https://api.boltgrab.online";
-
-/// In DEBUG builds `FLOWGET_LICENSE_API` may point the app at a test server. A release build ignores it: otherwise a
-/// single environment variable pointing at a fake server that always answers "OK" would switch off the refund and
-/// device-limit checks.
-fn api_base() -> String {
-    #[cfg(debug_assertions)]
-    {
-        if let Some(s) = std::env::var("FLOWGET_LICENSE_API")
-            .ok()
-            .map(|s| s.trim().trim_end_matches('/').to_string())
-            .filter(|s| !s.is_empty())
-        {
-            return s;
-        }
-    }
-    DEFAULT_LICENSE_API.to_string()
-}
-
 fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -446,167 +395,209 @@ fn machine_name() -> String {
     std::env::var("COMPUTERNAME").ok().filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "Windows PC".to_string())
 }
 
-#[derive(Debug, PartialEq)]
-enum Verdict {
-    /// The server registered this PC (or already knew it).
-    Accepted,
-    /// The server said no: refunded, or both slots are taken by other PCs. Carries its message.
+// ----------------- Talking to Dodo: activation, validation, deactivation -----------------
+//
+// Only a clear answer from Dodo changes anything. Being offline, a timeout, a 5xx or a rate limit never takes a
+// license away: the grace period simply keeps counting.
+
+/// Where to call, and which product a key must belong to.
+struct Endpoint {
+    base: String,
+    product_id: String,
+}
+
+/// In DEBUG builds `FLOWGET_LICENSE_API` (e.g. https://test.dodopayments.com, or a local fake) and
+/// `FLOWGET_DODO_PRODUCT_ID` may point the app at a test setup. A release build ignores both: otherwise one
+/// environment variable pointing at a fake server that always says "valid" would switch the checks off.
+fn endpoint() -> Endpoint {
+    #[allow(unused_mut)]
+    let mut ep = Endpoint { base: DODO_LIVE_API.to_string(), product_id: DODO_PRODUCT_ID.to_string() };
+    #[cfg(debug_assertions)]
+    {
+        let env = |k: &str| std::env::var(k).ok().map(|s| s.trim().trim_end_matches('/').to_string()).filter(|s| !s.is_empty());
+        if let Some(b) = env("FLOWGET_LICENSE_API") {
+            ep.base = b;
+        }
+        if let Some(p) = env("FLOWGET_DODO_PRODUCT_ID") {
+            ep.product_id = p;
+        }
+    }
+    ep
+}
+
+/// POST JSON, return the HTTP status and the parsed body, or None when Dodo could not be reached.
+async fn post_json(base: &str, path: &str, body: serde_json::Value, secs: u64) -> Option<(u16, serde_json::Value)> {
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(secs)).build().ok()?;
+    let resp = client.post(format!("{base}{path}")).json(&body).send().await.ok()?;
+    let status = resp.status().as_u16();
+    let json = resp.json::<serde_json::Value>().await.unwrap_or(serde_json::Value::Null);
+    Some((status, json))
+}
+
+enum Activation {
+    Done { instance_id: String, email: String },
+    /// Dodo said no. Carries a message for the person.
     Refused(String),
-    /// The server does not know this key (never issued, or the server's records were lost). The key stays stored so
-    /// the license comes back by itself if the server's records are restored.
-    UnknownKey(String),
-    /// No answer we can act on: offline, timeout, 5xx, rate limit...
     Unreachable,
 }
 
-async fn call_server(base: &str, path: &str, key: &str, machine_id: &str) -> Verdict {
-    let client = match reqwest::Client::builder().timeout(std::time::Duration::from_secs(8)).build() {
-        Ok(c) => c,
-        Err(_) => return Verdict::Unreachable,
+async fn dodo_activate(ep: &Endpoint, key: &str) -> Activation {
+    let Some((status, body)) = post_json(&ep.base, "/licenses/activate", serde_json::json!({ "license_key": key, "name": machine_name() }), 10).await else {
+        return Activation::Unreachable;
     };
-    let resp = match client
-        .post(format!("{base}{path}"))
-        .json(&serde_json::json!({ "licenseKey": key, "machineId": machine_id, "machineName": machine_name() }))
-        .send()
-        .await
-    {
-        Ok(r) => r,
-        Err(_) => return Verdict::Unreachable,
+    match status {
+        200 | 201 => {
+            let instance_id = body.get("id").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            let product = body.pointer("/product/product_id").and_then(|v| v.as_str()).unwrap_or("");
+            let email = body.pointer("/customer/email").and_then(|v| v.as_str()).unwrap_or("").to_string();
+            if instance_id.is_empty() {
+                return Activation::Unreachable;
+            }
+            // Dodo licenses every merchant's keys through these same endpoints: refuse keys for any other product, and give
+            // the activation we just used back, so the key's owner does not lose a slot to us.
+            if product != ep.product_id {
+                let _ = post_json(&ep.base, "/licenses/deactivate", serde_json::json!({ "license_key": key, "license_key_instance_id": instance_id }), 4).await;
+                return Activation::Refused("This license key is not for BoltGrab. Use the key from your BoltGrab purchase email.".to_string());
+            }
+            Activation::Done { instance_id, email }
+        }
+        403 => Activation::Refused("This license key is not active. It may have been refunded, turned off or expired. Contact support@boltgrab.online if you think this is a mistake.".to_string()),
+        404 => Activation::Refused("That license key was not found. Check it for typos, or copy it again from your purchase email.".to_string()),
+        422 => Activation::Refused("This key is already active on the maximum number of PCs. Open BoltGrab on one of them, use Deactivate in the License dialog, then try again.".to_string()),
+        _ => Activation::Unreachable,
+    }
+}
+
+enum Validity {
+    Valid,
+    /// Dodo answered and the key (or this PC's activation of it) is no longer good.
+    Invalid,
+    Unreachable,
+}
+
+async fn dodo_validate(base: &str, key: &str, instance_id: &str) -> Validity {
+    let Some((status, body)) = post_json(base, "/licenses/validate", serde_json::json!({ "license_key": key, "license_key_instance_id": instance_id }), 8).await else {
+        return Validity::Unreachable;
     };
-    let status = resp.status();
-    if status.is_success() {
-        return Verdict::Accepted;
+    if status != 200 {
+        return Validity::Unreachable;
     }
-    if status.as_u16() == 403 {
-        let body = resp.json::<serde_json::Value>().await.ok();
-        let msg = body
-            .as_ref()
-            .and_then(|v| v.get("error").and_then(|e| e.as_str()).map(str::to_string))
-            .unwrap_or_else(|| "The license server refused this key.".to_string());
-        let unknown = body.as_ref().and_then(|v| v.get("code")).and_then(|c| c.as_str()) == Some("unknown_key");
-        return if unknown { Verdict::UnknownKey(msg) } else { Verdict::Refused(msg) };
+    match body.get("valid").and_then(|v| v.as_bool()) {
+        Some(true) => Validity::Valid,
+        Some(false) => Validity::Invalid,
+        None => Validity::Unreachable,
     }
-    Verdict::Unreachable
 }
 
 async fn clear_local_license(db: &Db) {
-    let _ = db.set_setting("license_key", "").await;
-    let _ = db.set_setting("license_email", "").await;
-    let _ = db.set_setting("license_tier", "").await;
+    for k in ["license_key", "license_instance_id", "license_email", "license_tier", "license_checked_at"] {
+        let _ = db.set_setting(k, "").await;
+    }
 }
 
 /// Activate a license key on this PC.
 pub async fn activate_license(db: &Db, key: &str) -> Result<TrialAndLicenseStatus, String> {
-    activate_license_with(db, key, PUBLIC_KEY_HEX, &api_base()).await
+    activate_license_with(db, key, &endpoint()).await
 }
 
-async fn activate_license_with(db: &Db, key: &str, public_key_hex: &str, base: &str) -> Result<TrialAndLicenseStatus, String> {
+async fn activate_license_with(db: &Db, key: &str, ep: &Endpoint) -> Result<TrialAndLicenseStatus, String> {
     let key = key.trim();
-    let payload = verify_with(key, public_key_hex)?;
-
-    match call_server(base, "/api/license/activate", key, &machine_id(db).await).await {
-        Verdict::Refused(msg) | Verdict::UnknownKey(msg) => return Err(msg),
-        Verdict::Accepted => {}
-        // Offline: the signature is genuine, so it works now (the grace period starts here) and is checked with the
-        // server the next time we are online. If it turns out the server never issued it, it stops then.
-        Verdict::Unreachable => {}
+    if key.is_empty() {
+        return Err("Enter your license key.".to_string());
     }
-    stamp_confirmed(db, key).await;
+    if key.len() > 200 || key.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return Err("That does not look like a license key. Copy it again from your purchase email.".to_string());
+    }
+    if ep.product_id.is_empty() {
+        return Err("This build of BoltGrab is not set up for licensing yet. Please update the app or contact support@boltgrab.online.".to_string());
+    }
 
-    db.set_setting("license_key", key)
-        .await
-        .map_err(|e| format!("Failed to save license: {e}"))?;
-    db.set_setting("license_email", &payload.email)
-        .await
-        .map_err(|e| format!("Failed to save license metadata: {e}"))?;
-    db.set_setting("license_tier", &payload.tier)
-        .await
-        .map_err(|e| format!("Failed to save license metadata: {e}"))?;
-    let _ = db.set_setting("license_notice", "").await;
-
-    Ok(get_status_with(db, public_key_hex).await)
+    match dodo_activate(ep, key).await {
+        Activation::Refused(msg) => Err(msg),
+        // Unlike the old signed keys, a Dodo key can only be checked online.
+        Activation::Unreachable => Err("Could not reach the license server. Check your internet connection and try again.".to_string()),
+        Activation::Done { instance_id, email } => {
+            stamp_confirmed(db, key).await;
+            db.set_setting("license_key", key).await.map_err(|e| format!("Failed to save license: {e}"))?;
+            db.set_setting("license_instance_id", &instance_id).await.map_err(|e| format!("Failed to save license: {e}"))?;
+            db.set_setting("license_email", &email).await.map_err(|e| format!("Failed to save license metadata: {e}"))?;
+            db.set_setting("license_tier", LICENSE_TIER).await.map_err(|e| format!("Failed to save license metadata: {e}"))?;
+            let _ = db.set_setting("license_notice", "").await;
+            Ok(get_status_with(db).await)
+        }
+    }
 }
 
-/// Deactivate current license (for transferring to another PC). Frees this PC's slot on the server when it can.
+/// Deactivate current license (for moving it to another PC). Frees this PC's activation at Dodo when it can.
 pub async fn deactivate_license(db: &Db) -> Result<TrialAndLicenseStatus, String> {
-    deactivate_license_with(db, PUBLIC_KEY_HEX, &api_base()).await
+    deactivate_license_with(db, &endpoint()).await
 }
 
-async fn deactivate_license_with(db: &Db, public_key_hex: &str, base: &str) -> Result<TrialAndLicenseStatus, String> {
-    if let Some(key) = db.get_setting("license_key").await.filter(|k| !k.is_empty()) {
-        let id = machine_id(db).await;
+async fn deactivate_license_with(db: &Db, ep: &Endpoint) -> Result<TrialAndLicenseStatus, String> {
+    let key = db.get_setting("license_key").await.filter(|k| !k.is_empty());
+    let instance = db.get_setting("license_instance_id").await.filter(|k| !k.is_empty());
+    if let (Some(key), Some(instance)) = (key, instance) {
         // Best effort and quick: being offline must not stop the user from deactivating.
-        let _ = tokio::time::timeout(std::time::Duration::from_secs(4), call_server(base, "/api/license/deactivate", &key, &id)).await;
+        let _ = tokio::time::timeout(
+            std::time::Duration::from_secs(5),
+            post_json(&ep.base, "/licenses/deactivate", serde_json::json!({ "license_key": key, "license_key_instance_id": instance }), 4),
+        )
+        .await;
     }
     clear_local_license(db).await;
     let _ = db.set_setting("license_notice", "").await;
-    Ok(get_status_with(db, public_key_hex).await)
+    Ok(get_status_with(db).await)
 }
 
-/// Asks the server again whether this PC may keep using its license. Returns true when the licensed state changed
-/// (taken away, or restored), so the UI should refresh. Run at start-up and then every few hours.
+/// Asks Dodo again whether this PC's activation is still good. Returns true when the licensed state changed (taken
+/// away, or restored), so the UI should refresh. Run at start-up and then every few hours.
 pub async fn recheck_license(db: &Db) -> bool {
-    recheck_with(db, PUBLIC_KEY_HEX, &api_base()).await
+    recheck_with(db, &endpoint()).await
 }
 
-async fn recheck_with(db: &Db, public_key_hex: &str, base: &str) -> bool {
-    let Some(key) = db.get_setting("license_key").await.filter(|k| !k.is_empty()) else {
-        return false;
-    };
-    if verify_with(&key, public_key_hex).is_err() {
-        return false;
-    }
-    let before = get_status_with(db, public_key_hex).await.is_licensed;
-    match call_server(base, "/api/license/activate", &key, &machine_id(db).await).await {
-        Verdict::Refused(msg) => {
+async fn recheck_with(db: &Db, ep: &Endpoint) -> bool {
+    let Some(key) = db.get_setting("license_key").await.filter(|k| !k.is_empty()) else { return false };
+    let Some(instance) = db.get_setting("license_instance_id").await.filter(|k| !k.is_empty()) else { return false };
+    let before = get_status_with(db).await.is_licensed;
+    match dodo_validate(&ep.base, &key, &instance).await {
+        Validity::Invalid => {
+            // Refunded, disputed, turned off in the dashboard, expired, or this PC was deactivated elsewhere.
             clear_local_license(db).await;
-            let _ = db.set_setting("license_notice", &format!("Your license was turned off: {msg}")).await;
+            let _ = db
+                .set_setting("license_notice", "Your license is no longer valid. It may have been refunded, turned off, or deactivated on this PC. Enter a valid license key to continue.")
+                .await;
             return true;
         }
-        Verdict::UnknownKey(msg) => {
-            // Not issued by us: stops working now. The key stays stored, so if our records were merely lost and are
-            // restored, the next check brings the license back without the customer doing anything.
-            let _ = db.set_setting("license_checked_at", "").await;
-            let _ = db.set_setting("license_notice", &format!("Your license could not be verified: {msg}")).await;
-        }
-        Verdict::Accepted => {
+        Validity::Valid => {
             stamp_confirmed(db, &key).await;
             let _ = db.set_setting("license_notice", "").await;
         }
-        // Offline or a server hiccup: nothing changes; the grace period keeps counting.
-        Verdict::Unreachable => {}
+        // Offline or a hiccup: nothing changes; the grace period keeps counting.
+        Validity::Unreachable => {}
     }
-    get_status_with(db, public_key_hex).await.is_licensed != before
+    get_status_with(db).await.is_licensed != before
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use ring::signature::{Ed25519KeyPair, KeyPair};
     use std::sync::{Arc, Mutex};
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     use tokio::net::TcpListener;
 
-    struct TestKeys {
-        public_hex: String,
-        pair: Ed25519KeyPair,
+    const PRODUCT: &str = "pdt_TEST";
+    const KEY: &str = "DODO-TEST-KEY-0001";
+    /// What Dodo answers to POST /licenses/activate for a key of our product.
+    const ACTIVATED: &str = r#"{"id":"lki_123","license_key_id":"lic_1","name":"PC","business_id":"bus_1","created_at":"2026-01-01T00:00:00Z","customer":{"customer_id":"cus_1","name":"Me","email":"me@x.co"},"product":{"product_id":"pdt_TEST","name":"BoltGrab Pro"}}"#;
+    const ACTIVATED_OTHER_PRODUCT: &str = r#"{"id":"lki_999","license_key_id":"lic_9","name":"PC","business_id":"bus_9","created_at":"2026-01-01T00:00:00Z","customer":{"customer_id":"cus_9","name":"Eve","email":"eve@x.co"},"product":{"product_id":"pdt_SOMEONE_ELSES_APP"}}"#;
+    const VALID: &str = r#"{"valid":true}"#;
+    const INVALID: &str = r#"{"valid":false}"#;
+
+    fn ep(base: &str) -> Endpoint {
+        Endpoint { base: base.to_string(), product_id: PRODUCT.to_string() }
     }
 
-    fn test_keys() -> TestKeys {
-        let rng = ring::rand::SystemRandom::new();
-        let pkcs8 = Ed25519KeyPair::generate_pkcs8(&rng).unwrap();
-        let pair = Ed25519KeyPair::from_pkcs8(pkcs8.as_ref()).unwrap();
-        TestKeys { public_hex: to_hex(pair.public_key().as_ref()), pair }
-    }
-
-    fn sign(keys: &TestKeys, email: &str) -> String {
-        let payload = serde_json::json!({ "keyId": "FG-TEST", "email": email, "tier": "lifetime", "maxDevices": 2, "issuedAt": 1 }).to_string();
-        let p = URL_SAFE_NO_PAD.encode(payload.as_bytes());
-        let sig = URL_SAFE_NO_PAD.encode(keys.pair.sign(p.as_bytes()).as_ref());
-        format!("FG1.{p}.{sig}")
-    }
-
-    /// A tiny license server: answers every request with `status`/`body` and remembers the request lines.
+    /// A tiny fake Dodo: answers every request with `status`/`body` and remembers the request lines.
     async fn mock_server(status: u16, body: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -664,71 +655,110 @@ mod tests {
         format!("http://{addr}")
     }
 
-    #[tokio::test]
-    async fn server_refusal_blocks_activation_and_saves_nothing() {
-        let keys = test_keys();
-        let (base, seen) = mock_server(403, r#"{"error":"Device limit reached (maximum 2 PCs)."}"#).await;
-        let (db, _d) = test_db().await;
-        let err = activate_license_with(&db, &sign(&keys, "a@b.co"), &keys.public_hex, &base).await.unwrap_err();
-        assert!(err.contains("Device limit"), "{err}");
-        assert!(!get_status_with(&db, &keys.public_hex).await.is_licensed);
-        assert!(seen.lock().unwrap()[0].starts_with("POST /api/license/activate"));
+    /// Cleared settings are stored as an empty string, so "gone" means missing or empty.
+    async fn is_blank(db: &Db, key: &str) -> bool {
+        db.get_setting(key).await.map_or(true, |v| v.is_empty())
+    }
+
+    /// A PC that has activated a genuine key.
+    async fn activated() -> (Db, tempfile::TempDir) {
+        let (db, d) = test_db().await;
+        let (base, _s) = mock_server(201, ACTIVATED).await;
+        activate_license_with(&db, KEY, &ep(&base)).await.unwrap();
+        (db, d)
     }
 
     #[tokio::test]
-    async fn accepted_activation_saves_the_license_and_sends_a_hashed_machine_id() {
-        let keys = test_keys();
-        let (base, _seen) = mock_server(200, r#"{"success":true}"#).await;
+    async fn activation_saves_the_license_the_instance_and_the_buyers_email() {
+        let (base, seen) = mock_server(201, ACTIVATED).await;
         let (db, _d) = test_db().await;
-        let st = activate_license_with(&db, &format!("  {}  ", sign(&keys, "me@x.co")), &keys.public_hex, &base).await.unwrap();
-        assert!(st.is_licensed && st.license_email.as_deref() == Some("me@x.co"));
+        let st = activate_license_with(&db, &format!("  {KEY}  "), &ep(&base)).await.unwrap();
+        assert!(st.is_licensed && st.license_email.as_deref() == Some("me@x.co") && st.license_tier.as_deref() == Some("lifetime"));
+        assert_eq!(st.license_key.as_deref(), Some(KEY));
+        assert_eq!(db.get_setting("license_instance_id").await.as_deref(), Some("lki_123"));
         assert!(db.get_setting("license_checked_at").await.is_some());
+        assert!(seen.lock().unwrap()[0].starts_with("POST /licenses/activate"));
         let id = machine_id(&db).await;
         assert_eq!(id.len(), 64, "sha-256 hex");
         assert_eq!(id, machine_id(&db).await, "stable between calls");
     }
 
     #[tokio::test]
-    async fn forged_key_never_reaches_the_server() {
-        let keys = test_keys();
-        let other = test_keys();
-        let (base, seen) = mock_server(200, "{}").await;
+    async fn dodos_refusals_block_activation_with_a_clear_message_and_save_nothing() {
+        for (code, needle) in [(403u16, "not active"), (404, "not found"), (422, "maximum number of PCs")] {
+            let (base, _s) = mock_server(code, r#"{"message":"x"}"#).await;
+            let (db, _d) = test_db().await;
+            let err = activate_license_with(&db, KEY, &ep(&base)).await.unwrap_err();
+            assert!(err.contains(needle), "HTTP {code}: {err}");
+            assert!(!get_status_with(&db).await.is_licensed);
+            assert!(db.get_setting("license_key").await.is_none(), "HTTP {code} must not save the key");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_key_for_somebody_elses_app_is_refused_and_its_activation_handed_back() {
+        let (base, seen) = mock_server(201, ACTIVATED_OTHER_PRODUCT).await;
         let (db, _d) = test_db().await;
-        assert!(activate_license_with(&db, &sign(&other, "evil@x.co"), &keys.public_hex, &base).await.is_err());
+        let err = activate_license_with(&db, KEY, &ep(&base)).await.unwrap_err();
+        assert!(err.contains("not for BoltGrab"), "{err}");
+        assert!(db.get_setting("license_key").await.is_none());
+        assert!(seen.lock().unwrap().iter().any(|l| l.starts_with("POST /licenses/deactivate")), "the borrowed slot is freed");
+    }
+
+    #[tokio::test]
+    async fn a_build_without_a_product_id_refuses_every_key_without_calling_dodo() {
+        let (base, seen) = mock_server(201, ACTIVATED).await;
+        let (db, _d) = test_db().await;
+        let err = activate_license_with(&db, KEY, &Endpoint { base, product_id: String::new() }).await.unwrap_err();
+        assert!(err.contains("not set up"), "{err}");
         assert!(seen.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
-    async fn offline_activation_still_works() {
-        let keys = test_keys();
+    async fn no_internet_or_a_dodo_hiccup_means_no_activation_not_a_free_license() {
         let (db, _d) = test_db().await;
-        let st = activate_license_with(&db, &sign(&keys, "off@x.co"), &keys.public_hex, &dead_server().await).await.unwrap();
-        assert!(st.is_licensed, "no internet must not stop a genuine key");
+        let err = activate_license_with(&db, KEY, &ep(&dead_server().await)).await.unwrap_err();
+        assert!(err.contains("Could not reach"), "{err}");
+        for code in [500u16, 502, 429] {
+            let (base, _s) = mock_server(code, "{}").await;
+            assert!(activate_license_with(&db, KEY, &ep(&base)).await.is_err(), "HTTP {code}");
+        }
+        assert!(!get_status_with(&db).await.is_licensed && db.get_setting("license_key").await.is_none());
+    }
+
+    #[tokio::test]
+    async fn garbage_keys_are_rejected_before_anything_is_sent() {
+        let (base, seen) = mock_server(201, ACTIVATED).await;
+        let (db, _d) = test_db().await;
+        for bad in ["", "   ", "two words", "tab\tinside", "nul\0byte", &"A".repeat(500)] {
+            assert!(activate_license_with(&db, bad, &ep(&base)).await.is_err(), "accepted {:?}", bad.chars().take(20).collect::<String>());
+        }
+        assert!(seen.lock().unwrap().is_empty());
     }
 
     #[tokio::test]
     async fn recheck_removes_a_refunded_license_and_explains_why() {
-        let keys = test_keys();
-        let (db, _d) = test_db().await;
-        activate_license_with(&db, &sign(&keys, "r@x.co"), &keys.public_hex, &dead_server().await).await.unwrap();
-        let (base, _s) = mock_server(403, r#"{"error":"This license was refunded and is no longer valid."}"#).await;
-        assert!(recheck_with(&db, &keys.public_hex, &base).await);
-        let st = get_status_with(&db, &keys.public_hex).await;
+        let (db, _d) = activated().await;
+        let (base, seen) = mock_server(200, INVALID).await;
+        assert!(recheck_with(&db, &ep(&base)).await);
+        let st = get_status_with(&db).await;
         assert!(!st.is_licensed);
-        assert!(st.license_notice.unwrap().contains("refunded"));
+        assert!(st.license_notice.unwrap().contains("no longer valid"));
+        assert!(is_blank(&db, "license_key").await && is_blank(&db, "license_instance_id").await);
+        assert!(seen.lock().unwrap()[0].starts_with("POST /licenses/validate"));
     }
 
     #[tokio::test]
-    async fn recheck_keeps_the_license_when_offline_or_the_server_errors() {
-        let keys = test_keys();
-        let (db, _d) = test_db().await;
-        activate_license_with(&db, &sign(&keys, "k@x.co"), &keys.public_hex, &dead_server().await).await.unwrap();
-        assert!(!recheck_with(&db, &keys.public_hex, &dead_server().await).await);
-        for code in [500u16, 502, 429, 404, 400] {
+    async fn recheck_keeps_the_license_when_offline_or_dodo_errors() {
+        let (db, _d) = activated().await;
+        assert!(!recheck_with(&db, &ep(&dead_server().await)).await);
+        for code in [500u16, 502, 429, 404, 400, 422] {
             let (base, _s) = mock_server(code, r#"{"error":"x"}"#).await;
-            assert!(!recheck_with(&db, &keys.public_hex, &base).await, "HTTP {code} must not remove a license");
+            assert!(!recheck_with(&db, &ep(&base)).await, "HTTP {code} must not remove a license");
         }
-        assert!(get_status_with(&db, &keys.public_hex).await.is_licensed);
+        let (odd, _s) = mock_server(200, r#"{"unexpected":true}"#).await;
+        assert!(!recheck_with(&db, &ep(&odd)).await, "an answer without `valid` changes nothing");
+        assert!(get_status_with(&db).await.is_licensed);
     }
 
     // ---- bypass attempts: every one of these must leave the app in free (limited) mode --------------------------
@@ -748,12 +778,11 @@ mod tests {
 
     #[tokio::test]
     async fn editing_the_database_cannot_unlock_turbo_or_32_connections() {
-        let keys = test_keys();
         let (db, _d) = test_db().await;
         db.set_setting("turbo_mode", "1").await.unwrap();
         db.set_setting("default_connections", "32").await.unwrap();
         let engine = test_engine();
-        let st = enforce_with(&db, &engine, &keys.public_hex).await; // first, as in lib.rs
+        let st = enforce_with(&db, &engine).await; // first, as in lib.rs
         apply_saved_settings(&engine, "32", "1");
         assert!(!st.is_licensed);
         assert!(!engine.turbo_mode(), "tampered turbo_mode=1 must not switch Turbo on");
@@ -762,73 +791,63 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_forged_key_written_straight_into_the_database_unlocks_nothing() {
-        let keys = test_keys();
-        let attacker = test_keys();
+    async fn a_key_written_straight_into_the_database_unlocks_nothing() {
         let (db, _d) = test_db().await;
-        // Bypasses activate_license entirely: the attacker edits the settings table himself.
-        db.set_setting("license_key", &sign(&attacker, "pirate@x.co")).await.unwrap();
+        // Bypasses activate_license entirely: the attacker edits the settings table himself, with no sealed stamp.
+        db.set_setting("license_key", "ANY-KEY-FROM-ANYWHERE").await.unwrap();
+        db.set_setting("license_instance_id", "lki_fake").await.unwrap();
         db.set_setting("license_email", "pirate@x.co").await.unwrap();
         db.set_setting("license_tier", "lifetime").await.unwrap();
         let engine = test_engine();
-        let st = enforce_with(&db, &engine, &keys.public_hex).await;
-        assert!(!st.is_licensed && st.license_key.is_none());
+        let st = enforce_with(&db, &engine).await;
+        assert!(!st.is_licensed && st.license_key.is_none() && st.license_email.is_none());
         assert!(!st.turbo_mode_allowed && !st.media_download_allowed);
         assert_eq!(engine.connection_cap(), 2);
     }
 
     #[tokio::test]
-    async fn garbage_and_tampered_license_values_in_the_database_are_free_mode() {
-        let keys = test_keys();
-        let good = sign(&keys, "ok@x.co");
-        let mut parts: Vec<String> = good.split('.').map(str::to_string).collect();
-        // flip one character of the signature, and one of the payload
-        let mut sig = parts[2].clone().into_bytes();
-        sig[5] = if sig[5] == b'A' { b'B' } else { b'A' };
-        parts[2] = String::from_utf8(sig).unwrap();
-        let bad_sig = parts.join(".");
-        let mut p2: Vec<String> = good.split('.').map(str::to_string).collect();
-        let mut pl = p2[1].clone().into_bytes();
-        pl[3] = if pl[3] == b'A' { b'B' } else { b'A' };
-        p2[1] = String::from_utf8(pl).unwrap();
-        let bad_payload = p2.join(".");
-        let upgraded = {
-            // the attacker re-encodes the payload with a better tier but keeps the old signature
-            let pl = URL_SAFE_NO_PAD.encode(r#"{"keyId":"FG-TEST","email":"ok@x.co","tier":"enterprise","maxDevices":999,"issuedAt":1}"#);
-            format!("FG1.{pl}.{}", good.split('.').nth(2).unwrap())
-        };
-        for bad in [bad_sig, bad_payload, upgraded, "FG1..".into(), "FG1".into(), "x.y.z".into(), "FG1.a.b.c".into(), " ".into(), "\0".into(), "A".repeat(100_000)] {
-            let (db, _d) = test_db().await;
-            db.set_setting("license_key", &bad).await.unwrap();
-            let st = get_status_with(&db, &keys.public_hex).await;
-            assert!(!st.is_licensed, "accepted {:?}", bad.chars().take(30).collect::<String>());
+    async fn garbage_license_values_in_the_database_are_free_mode() {
+        for bad in ["", " ", "\0", "FG1.a.b.c", "DODO", &"A".repeat(100_000)] {
+            for instance in ["", "lki_x"] {
+                let (db, _d) = test_db().await;
+                db.set_setting("license_key", bad).await.unwrap();
+                db.set_setting("license_instance_id", instance).await.unwrap();
+                let st = get_status_with(&db).await;
+                assert!(!st.is_licensed, "accepted {:?} / {instance:?}", bad.chars().take(30).collect::<String>());
+            }
         }
     }
 
     #[tokio::test]
-    async fn a_refund_ends_pro_limits_in_the_engine_at_once() {
-        let keys = test_keys();
+    async fn an_old_fg1_key_in_the_database_is_free_mode_with_a_note_to_enter_the_new_key() {
         let (db, _d) = test_db().await;
+        db.set_setting("license_key", "FG1.eyJrZXlJZCI6IngifQ.c2ln").await.unwrap();
+        db.set_setting("license_email", "old@x.co").await.unwrap();
+        let st = get_status_with(&db).await;
+        assert!(!st.is_licensed && st.license_key.is_none());
+        assert!(st.license_notice.unwrap().contains("new system"));
+    }
+
+    #[tokio::test]
+    async fn a_refund_ends_pro_limits_in_the_engine_at_once() {
+        let (db, _d) = activated().await;
         let engine = test_engine();
-        activate_license_with(&db, &sign(&keys, "r@x.co"), &keys.public_hex, &dead_server().await).await.unwrap();
-        enforce_with(&db, &engine, &keys.public_hex).await;
+        enforce_with(&db, &engine).await;
         assert_eq!(engine.connection_cap(), 32);
         engine.set_turbo_mode(true);
         assert!(engine.turbo_mode());
-        let (base, _s) = mock_server(403, r#"{"error":"refunded"}"#).await;
-        assert!(recheck_with(&db, &keys.public_hex, &base).await);
-        enforce_with(&db, &engine, &keys.public_hex).await;
+        let (base, _s) = mock_server(200, INVALID).await;
+        assert!(recheck_with(&db, &ep(&base)).await);
+        enforce_with(&db, &engine).await;
         assert_eq!(engine.connection_cap(), 2);
         assert!(!engine.turbo_mode(), "Turbo must stop when the license is revoked");
     }
 
     #[tokio::test]
     async fn a_valid_license_unlocks_the_limits() {
-        let keys = test_keys();
-        let (db, _d) = test_db().await;
+        let (db, _d) = activated().await;
         let engine = test_engine();
-        activate_license_with(&db, &sign(&keys, "v@x.co"), &keys.public_hex, &dead_server().await).await.unwrap();
-        let st = enforce_with(&db, &engine, &keys.public_hex).await;
+        let st = enforce_with(&db, &engine).await;
         assert!(st.is_licensed && st.turbo_mode_allowed && st.media_download_allowed);
         assert_eq!(engine.connection_cap(), 32);
         engine.set_turbo_mode(true);
@@ -845,87 +864,42 @@ mod tests {
         db.set_setting("license_checked_at", &seal_stamp(&id, key, ts)).await.unwrap();
     }
 
-    async fn activated_offline(keys: &TestKeys, email: &str) -> (Db, tempfile::TempDir, String) {
-        let (db, d) = test_db().await;
-        let key = sign(keys, email);
-        activate_license_with(&db, &key, &keys.public_hex, &dead_server().await).await.unwrap();
-        (db, d, key)
-    }
-
     #[tokio::test]
-    async fn a_key_nobody_confirmed_stops_working_after_the_grace_period() {
-        let keys = test_keys();
-        let (db, _d, key) = activated_offline(&keys, "g@x.co").await;
+    async fn a_key_dodo_has_not_confirmed_stops_working_after_the_grace_period() {
+        let (db, _d) = activated().await;
         let now = current_timestamp();
-        stamp_at(&db, &key, now - (LICENSE_GRACE_SECS - DAY)).await; // 1 day of grace left
-        assert!(get_status_with(&db, &keys.public_hex).await.is_licensed);
-        stamp_at(&db, &key, now - (LICENSE_GRACE_SECS + DAY)).await; // 1 day over
-        let st = get_status_with(&db, &keys.public_hex).await;
+        stamp_at(&db, KEY, now - (LICENSE_GRACE_SECS - DAY)).await; // 1 day of grace left
+        assert!(get_status_with(&db).await.is_licensed);
+        stamp_at(&db, KEY, now - (LICENSE_GRACE_SECS + DAY)).await; // 1 day over
+        let st = get_status_with(&db).await;
         assert!(!st.is_licensed && !st.turbo_mode_allowed && st.max_connections == 2);
         assert!(st.license_notice.unwrap().contains("internet"), "the user is told what to do");
-        assert!(db.get_setting("license_key").await.is_some_and(|k| k == key), "key kept, so going online fixes it");
+        assert_eq!(db.get_setting("license_key").await.as_deref(), Some(KEY), "key kept, so going online fixes it");
     }
 
     #[tokio::test]
     async fn going_online_brings_an_expired_license_back() {
-        let keys = test_keys();
-        let (db, _d, key) = activated_offline(&keys, "b@x.co").await;
-        stamp_at(&db, &key, current_timestamp() - 40 * DAY).await;
-        assert!(!get_status_with(&db, &keys.public_hex).await.is_licensed);
-        let (base, _s) = mock_server(200, r#"{"success":true}"#).await;
-        assert!(recheck_with(&db, &keys.public_hex, &base).await, "state changed, so the UI refreshes");
-        let st = get_status_with(&db, &keys.public_hex).await;
+        let (db, _d) = activated().await;
+        stamp_at(&db, KEY, current_timestamp() - 40 * DAY).await;
+        assert!(!get_status_with(&db).await.is_licensed);
+        let (base, _s) = mock_server(200, VALID).await;
+        assert!(recheck_with(&db, &ep(&base)).await, "state changed, so the UI refreshes");
+        let st = get_status_with(&db).await;
         assert!(st.is_licensed && st.license_notice.is_none());
     }
 
     #[tokio::test]
-    async fn a_forged_key_that_activates_offline_dies_at_the_first_online_check() {
-        let keys = test_keys();
-        let (db, _d, key) = activated_offline(&keys, "pirate@x.co").await;
-        assert!(get_status_with(&db, &keys.public_hex).await.is_licensed, "works offline for now");
-        let (base, _s) = mock_server(403, r#"{"error":"This license key was not issued by FlowGet.","code":"unknown_key"}"#).await;
-        assert!(recheck_with(&db, &keys.public_hex, &base).await);
-        let st = get_status_with(&db, &keys.public_hex).await;
-        assert!(!st.is_licensed);
-        assert!(st.license_notice.unwrap().contains("not issued"));
-        assert_eq!(db.get_setting("license_key").await.as_deref(), Some(key.as_str()), "kept for automatic recovery");
-    }
-
-    #[tokio::test]
-    async fn if_the_servers_records_come_back_an_unknown_key_license_recovers_by_itself() {
-        let keys = test_keys();
-        let (db, _d, _key) = activated_offline(&keys, "r@x.co").await;
-        let (lost, _s1) = mock_server(403, r#"{"error":"not issued","code":"unknown_key"}"#).await;
-        assert!(recheck_with(&db, &keys.public_hex, &lost).await);
-        assert!(!get_status_with(&db, &keys.public_hex).await.is_licensed);
-        let (restored, _s2) = mock_server(200, r#"{"success":true}"#).await;
-        assert!(recheck_with(&db, &keys.public_hex, &restored).await);
-        assert!(get_status_with(&db, &keys.public_hex).await.is_licensed);
-    }
-
-    #[tokio::test]
-    async fn an_unknown_key_is_refused_at_activation_and_saves_nothing() {
-        let keys = test_keys();
-        let (db, _d) = test_db().await;
-        let (base, _s) = mock_server(403, r#"{"error":"This license key was not issued by FlowGet.","code":"unknown_key"}"#).await;
-        let err = activate_license_with(&db, &sign(&keys, "p@x.co"), &keys.public_hex, &base).await.unwrap_err();
-        assert!(err.contains("not issued"));
-        assert!(db.get_setting("license_key").await.is_none());
-    }
-
-    #[tokio::test]
     async fn editing_the_stamp_in_the_database_does_not_extend_the_grace_period() {
-        let keys = test_keys();
-        let (db, _d, key) = activated_offline(&keys, "t@x.co").await;
+        let (db, _d) = activated().await;
         let now = current_timestamp();
         let id = machine_id(&db).await;
         let old = now - (LICENSE_GRACE_SECS + 5 * DAY);
-        stamp_at(&db, &key, old).await;
+        stamp_at(&db, KEY, old).await;
         let sealed = db.get_setting("license_checked_at").await.unwrap();
         let tag = sealed.split_once('.').unwrap().1.to_string();
-        let other_machine = seal_stamp("some-other-pc", &key, now);
-        let other_key = seal_stamp(&id, &sign(&keys, "other@x.co"), now);
-        let future = seal_stamp(&id, &key, now + 2 * DAY); // genuine seal, but from the future (clock games)
+        let other_machine = seal_stamp("some-other-pc", KEY, now);
+        let other_key = seal_stamp(&id, "SOME-OTHER-KEY", now);
+        let future = seal_stamp(&id, KEY, now + 2 * DAY); // genuine seal, but from the future (clock games)
         for (why, forged) in [
             ("plain number", now.to_string()),
             ("old seal, new time", format!("{now}.{tag}")),
@@ -938,26 +912,25 @@ mod tests {
             ("huge", "9".repeat(100_000)),
         ] {
             db.set_setting("license_checked_at", &forged).await.unwrap();
-            assert!(!get_status_with(&db, &keys.public_hex).await.is_licensed, "accepted: {why}");
+            assert!(!get_status_with(&db).await.is_licensed, "accepted: {why}");
         }
     }
 
     #[tokio::test]
     async fn the_engine_loses_pro_limits_when_the_grace_period_runs_out() {
-        let keys = test_keys();
-        let (db, _d, key) = activated_offline(&keys, "e@x.co").await;
+        let (db, _d) = activated().await;
         let engine = test_engine();
-        enforce_with(&db, &engine, &keys.public_hex).await;
+        enforce_with(&db, &engine).await;
         assert_eq!(engine.connection_cap(), 32);
-        stamp_at(&db, &key, current_timestamp() - (LICENSE_GRACE_SECS + DAY)).await;
-        enforce_with(&db, &engine, &keys.public_hex).await;
+        stamp_at(&db, KEY, current_timestamp() - (LICENSE_GRACE_SECS + DAY)).await;
+        enforce_with(&db, &engine).await;
         assert_eq!(engine.connection_cap(), 2);
         assert!(!engine.turbo_mode());
     }
 
     #[test]
     fn license_bookkeeping_and_limit_settings_are_protected_from_the_generic_writer() {
-        for k in ["license_key", "License_Key", " license_tier ", "LICENSE_EMAIL", "license_notice", "license_checked_at",
+        for k in ["license_key", "License_Key", "license_instance_id", " license_tier ", "LICENSE_EMAIL", "license_notice", "license_checked_at",
                   "machine_id", "trial_started_at", "turbo_mode", "TURBO_MODE", "default_connections"] {
             assert!(is_protected_setting(k), "{k}");
         }
@@ -967,17 +940,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn deactivate_frees_the_server_slot_and_works_offline() {
-        let keys = test_keys();
+    async fn deactivate_frees_the_activation_at_dodo_and_works_offline() {
         let (db, _d) = test_db().await;
-        let (base, seen) = mock_server(200, r#"{"success":true}"#).await;
-        activate_license_with(&db, &sign(&keys, "d@x.co"), &keys.public_hex, &base).await.unwrap();
-        let st = deactivate_license_with(&db, &keys.public_hex, &base).await.unwrap();
+        let (base, seen) = mock_server(201, ACTIVATED).await;
+        activate_license_with(&db, KEY, &ep(&base)).await.unwrap();
+        let st = deactivate_license_with(&db, &ep(&base)).await.unwrap();
         assert!(!st.is_licensed);
-        assert!(seen.lock().unwrap().iter().any(|l| l.starts_with("POST /api/license/deactivate")));
+        assert!(seen.lock().unwrap().iter().any(|l| l.starts_with("POST /licenses/deactivate")));
+        assert!(is_blank(&db, "license_instance_id").await, "nothing left to reuse");
 
-        activate_license_with(&db, &sign(&keys, "d@x.co"), &keys.public_hex, &base).await.unwrap();
-        let st = deactivate_license_with(&db, &keys.public_hex, &dead_server().await).await.unwrap();
+        activate_license_with(&db, KEY, &ep(&base)).await.unwrap();
+        let st = deactivate_license_with(&db, &ep(&dead_server().await)).await.unwrap();
         assert!(!st.is_licensed, "offline deactivation still clears the local license");
     }
 }

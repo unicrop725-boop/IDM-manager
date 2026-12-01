@@ -251,12 +251,13 @@ async function runAllTests() {
   assert(cleanerCode.includes("handleCleanNow"), "Provides one-click safe disk space reclaiming");
 
   // =========================================================================
-  // 10. OFFLINE LICENSING & ED25519 VERIFICATION
+  // 10. DODO PAYMENTS LICENSING
   // =========================================================================
-  console.log("\n10. OFFLINE ED25519 LICENSING & 30-DAY TRIAL");
+  console.log("\n10. DODO PAYMENTS LICENSING");
   const licCode = fs.readFileSync(path.join(process.cwd(), "src-tauri", "src", "licensing.rs"), "utf-8");
 
-  assert(licCode.includes("verify_offline_license"), "Contains offline Ed25519 cryptographic license verification");
+  assert(licCode.includes("/licenses/activate") && licCode.includes("/licenses/validate"), "Activates and re-validates keys with Dodo Payments' public license API");
+  assert(licCode.includes("DODO_PRODUCT_ID"), "Pins the Dodo product so keys from other merchants are refused");
   assert(licCode.includes("get_or_init_trial_start"), "Calculates 30-day trial status with multi-location tamper detection");
   assert(licCode.includes("max_connections") && licCode.includes("turbo_mode_allowed"), "Caps connections to 2 and disables Turbo Mode if trial expires");
 

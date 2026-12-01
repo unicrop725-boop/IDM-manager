@@ -409,7 +409,7 @@ export const api = {
     isTauri ? invoke<TrialAndLicenseStatus>("get_license_status") : Promise.resolve(mockLicenseStatus),
   activateLicense: (key: string): Promise<TrialAndLicenseStatus> => {
     if (!isTauri) {
-      if (key.startsWith("FG1.")) {
+      if (key.trim().length > 0) {
         mockLicenseStatus = {
           ...mockLicenseStatus,
           isLicensed: true,

@@ -454,6 +454,106 @@ body {
   color: #fff;
 }
 
+/* ===== Liquid glass dialogs =====
+   Every modal is a `.notch-card` directly inside a full-screen `.fixed` overlay. The card becomes a
+   frosted, refracting pane: a blurred + displaced copy of what is behind it (::after), a soft tint with
+   edge highlights (::before), and the content on top. Needs the #liquid-glass-distortion filter in
+   index.html. The Speed Test dialog opts out with `.no-glass` (it has its own light/dark colours). */
+:root {
+  --glass-tint: rgba(28, 28, 36, 0.46);
+  --glass-tint-soft: rgba(255, 255, 255, 0.05);
+  --glass-edge: rgba(255, 255, 255, 0.24);
+  --glass-shine: rgba(255, 255, 255, 0.45);
+  --glass-dim: rgba(0, 0, 0, 0.38);
+}
+:root.light {
+  --glass-tint: rgba(255, 255, 255, 0.52);
+  --glass-tint-soft: rgba(255, 255, 255, 0.35);
+  --glass-edge: rgba(255, 255, 255, 0.7);
+  --glass-shine: rgba(255, 255, 255, 0.95);
+  --glass-dim: rgba(20, 24, 32, 0.28);
+}
+
+/* The overlay must not have its own backdrop-filter, or the card's one cannot see the window behind it. */
+.fixed:has(> .notch-card:not(.no-glass)) {
+  background-color: var(--glass-dim);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.fixed > .notch-card:not(.no-glass) {
+  isolation: isolate;
+  background: transparent;
+  border-color: var(--glass-edge);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.45), 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+/* refracting layer: oversized so the displaced edges fall outside the clipped card */
+.fixed > .notch-card:not(.no-glass)::after {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: -2;
+  pointer-events: none;
+  -webkit-backdrop-filter: blur(7px) saturate(1.5);
+  backdrop-filter: blur(7px) saturate(1.5);
+  -webkit-filter: url(#liquid-glass-distortion);
+  filter: url(#liquid-glass-distortion);
+}
+/* tint, specular edge and soft inner glow */
+.fixed > .notch-card:not(.no-glass)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, var(--glass-tint-soft), transparent 45%),
+    var(--glass-tint);
+  box-shadow:
+    inset 0 1px 0 var(--glass-shine),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    inset 0 -18px 36px -24px rgba(255, 255, 255, 0.18);
+}
+
+/* Header, footer and side column were painted in the solid card colour: let the glass show through. */
+.fixed > .notch-card:not(.no-glass) > .notch-corner + *,
+.fixed > .notch-card:not(.no-glass) > .border-t,
+.fixed > .notch-card:not(.no-glass) .border-r,
+.fixed > .notch-card:not(.no-glass) > [class*="bg-[var(--bg-panel)]"]:not([class*="absolute"]),
+.fixed > .notch-card:not(.no-glass) > [class*="bg-[var(--bg-card)]"]:not([class*="absolute"]) {
+  background: transparent;
+}
+/* Inner panels become lighter glass plates */
+.fixed > .notch-card:not(.no-glass) [class*="bg-[var(--bg-card)]"]:not([class*="absolute"]),
+.fixed > .notch-card:not(.no-glass) [class*="bg-[var(--bg-panel)]"]:not([class*="absolute"]) {
+  background-color: color-mix(in srgb, var(--text-primary) 7%, transparent);
+}
+
+/* The solid notch tab can't sit on glass: drop the tab and fillets; the round (red) close button stays. */
+.fixed > .notch-card:not(.no-glass) > .notch-corner {
+  background: transparent;
+  border-radius: 0;
+}
+.fixed > .notch-card:not(.no-glass) > .notch-corner i[data-corner] {
+  display: none;
+}
+.fixed > .notch-card:not(.no-glass) .notch-action:not(.notch-action--close) {
+  background-color: color-mix(in srgb, var(--text-primary) 12%, transparent);
+  box-shadow: inset 0 1px 0 var(--glass-shine), inset 0 0 0 1px var(--glass-edge), 0 4px 14px rgba(0, 0, 0, 0.25);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.fixed > .notch-card:not(.no-glass) .notch-action:not(.notch-action--close):hover {
+  background: var(--accent-gradient);
+}
+
+/* Opaque fallback for people who turn transparency off */
+@media (prefers-reduced-transparency: reduce) {
+  .fixed > .notch-card:not(.no-glass)::after { display: none; }
+  .fixed > .notch-card:not(.no-glass)::before { background: var(--bg-panel); }
+}
+
 /* Outfit everywhere, including form controls and numeric readouts */
 button,
 input,

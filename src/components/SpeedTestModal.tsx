@@ -302,7 +302,7 @@ export const SpeedTestModal: React.FC<SpeedTestModalProps> = ({ onClose, theme: 
   return (
     <div className="fixed inset-0 bg-black/70 backdrop-blur-md flex items-center justify-center z-50 p-4 select-none animate-in fade-in duration-200">
       <div
-        className={`notch-card w-[500px] border shadow-2xl overflow-hidden flex flex-col text-xs transition-colors duration-200 ${
+        className={`notch-card no-glass w-[500px] border shadow-2xl overflow-hidden flex flex-col text-xs transition-colors duration-200 ${
           isDark
             ? "bg-[#090F17] border-cyan-500/20 shadow-[0_0_50px_rgba(126,193,81,0.15)] text-slate-300"
             : "bg-white border-slate-200 shadow-2xl text-slate-700"

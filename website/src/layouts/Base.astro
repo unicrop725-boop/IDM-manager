@@ -68,6 +68,8 @@ const pageTitle = fullTitle || title.length > 48 ? title : `${title} | ${SITE.na
     <link rel="preload" href="/fonts/outfit.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href={cssHref} />
     <slot name="head" />
+    {/* Liquid-glass layer: after the page stylesheets so it wins ties. */}
+    <link rel="stylesheet" href={"/css/glass.css?v=" + Date.now()} />
 
     <meta property="og:site_name" content={SITE.name} />
     <meta property="og:type" content={type} />
@@ -89,6 +91,16 @@ const pageTitle = fullTitle || title.length > 48 ? title : `${title} | ${SITE.na
     {jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026").replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029")} />)}
   </head>
   <body class={bodyClass || undefined}>
+    {/* Refraction filter used by public/css/glass.css (no inline style, so the strict CSP is untouched). */}
+    <svg width="0" height="0" focusable="false" aria-hidden="true" class="glass-defs">
+      <defs>
+        <filter id="liquid-glass-distortion" x="0%" y="0%" width="100%" height="100%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.012 0.012" numOctaves="2" seed="92" result="noise" />
+          <feGaussianBlur in="noise" stdDeviation="2" result="blurred" />
+          <feDisplacementMap in="SourceGraphic" in2="blurred" scale="40" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+    </svg>
     <a class="skip" href="#main">Skip to content</a>
     {!bare && <Header current={current} />}
     <main id="main">

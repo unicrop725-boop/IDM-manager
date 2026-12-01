@@ -1,0 +1,154 @@
+/* BoltGrab website: liquid glass layer. Loaded last (see Base.astro), so it sits on top of global.css and the page
+   stylesheets. Needs the #liquid-glass-distortion filter that Base.astro puts in every page.
+
+   Two strengths:
+   - frosted   (many small cards): blur + tint + soft edge light, cheap.
+   - refracting (nav, price card, call-to-action bands, speed lab): the same, plus the SVG displacement filter,
+     painted on a layer behind the content so text is never distorted.
+   Browsers without backdrop-filter get a more opaque tint instead. Safari/Firefox show the blur without the
+   refraction (they ignore the SVG filter on a backdrop). */
+
+:root {
+  --g-radius: 22px;
+  --g-tint: rgba(255, 255, 255, 0.42);
+  --g-tint-strong: rgba(255, 255, 255, 0.58);
+  --g-edge: rgba(255, 255, 255, 0.75);
+  --g-shine: rgba(255, 255, 255, 0.95);
+  --g-shadow: 0 14px 38px rgba(40, 52, 22, 0.12), 0 2px 6px rgba(40, 52, 22, 0.06);
+  --g-dark-tint: rgba(14, 15, 18, 0.76);
+}
+
+/* the filter definition takes no space */
+.glass-defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* ---------- ambient colour behind the page, so the glass has something to bend ---------- */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(44vmax 44vmax at 10% 6%, rgba(178, 217, 89, 0.55), transparent 62%),
+    radial-gradient(38vmax 38vmax at 90% 14%, rgba(254, 210, 79, 0.42), transparent 62%),
+    radial-gradient(46vmax 46vmax at 72% 94%, rgba(126, 193, 81, 0.38), transparent 64%),
+    radial-gradient(34vmax 34vmax at 4% 88%, rgba(140, 196, 240, 0.28), transparent 62%);
+}
+
+/* ---------- frosted surfaces ---------- */
+:is(.card, .fitem, .bcard, .toc-box, .stat:not(.dark), .tile:not(.dark):not(.lime), .note):not(.glass-skip) {
+  background: var(--g-tint);
+  border: 1px solid var(--g-edge);
+  border-radius: var(--g-radius);
+  box-shadow: var(--g-shadow), inset 0 1px 0 var(--g-shine);
+  -webkit-backdrop-filter: blur(16px) saturate(1.6);
+  backdrop-filter: blur(16px) saturate(1.6);
+}
+/* nested panels inside a glass card read as lighter plates, not new panes of glass */
+:is(.card, .tile, .fitem) :is(.ico.t, .ico.s, .ico.a, .ico.g, .mini.light) {
+  background: rgba(255, 255, 255, 0.65);
+}
+.bcard-img, .bcard-img img { border-radius: calc(var(--g-radius) - 10px); }
+:is(.card, .tile, .bcard):not(.glass-skip):hover {
+  background: var(--g-tint-strong);
+  box-shadow: 0 20px 48px rgba(40, 52, 22, 0.16), inset 0 1px 0 var(--g-shine);
+}
+.note { background: rgba(255, 246, 214, 0.62); border-color: rgba(255, 236, 170, 0.9); }
+
+/* ---------- refracting surfaces ---------- */
+:is(.nav-in, .pricecard, .band, .cta-box, .lab, .plan):not(.glass-skip) {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  border-radius: var(--g-radius);
+  box-shadow: var(--g-shadow);
+}
+:is(.nav-in, .pricecard, .band, .cta-box, .lab, .plan):not(.glass-skip)::after {
+  content: "";
+  position: absolute;
+  inset: -24px;
+  z-index: -2;
+  pointer-events: none;
+  /* oversize + clip: the displaced edge of the filter falls outside the visible pane */
+  clip-path: inset(24px round var(--g-radius));
+  -webkit-backdrop-filter: blur(8px) saturate(1.5);
+  backdrop-filter: blur(8px) saturate(1.5);
+  -webkit-filter: url(#liquid-glass-distortion);
+  filter: url(#liquid-glass-distortion);
+}
+:is(.nav-in, .pricecard, .band, .cta-box, .lab, .plan):not(.glass-skip)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.28), transparent 46%),
+    var(--g-tint);
+  box-shadow:
+    inset 0 1px 0 var(--g-shine),
+    inset 0 0 0 1px var(--g-edge),
+    inset 0 -20px 40px -26px rgba(255, 255, 255, 0.7);
+}
+
+/* header pill stays dark, as dark glass */
+.nav-in:not(.glass-skip) { --g-radius: 20px; border-radius: 20px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.28); }
+.nav-in:not(.glass-skip)::before {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.16), transparent 46%), var(--g-dark-tint);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+.nav-user-menu {
+  background: rgba(20, 20, 23, 0.72);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+/* price card: the photo half stays as it is, the right half is the glass */
+.pricecard { overflow: hidden; }
+.pricecard .l { border-radius: 0; }
+
+/* the call-to-action bands lose their flat tint, the glass carries a lime wash instead */
+.band::before, .cta-box::before {
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.3), transparent 46%),
+    rgba(238, 245, 211, 0.5);
+}
+.band, .cta-box { box-shadow: var(--g-shadow); }
+
+/* the featured plan keeps a clear outline */
+.plan.pro { box-shadow: var(--g-shadow), inset 0 0 0 2px var(--ink); }
+
+/* mobile menu panel */
+@media (max-width: 760px) {
+  .nav-links {
+    background: rgba(15, 15, 18, 0.78);
+    border-radius: 18px;
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+  }
+  :root { --g-radius: 18px; }
+}
+
+/* ---------- fallbacks ---------- */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --g-tint: rgba(255, 255, 255, 0.86); --g-tint-strong: #fff; --g-dark-tint: rgba(14, 15, 18, 0.95); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root { --g-tint: #ffffff; --g-tint-strong: #ffffff; --g-dark-tint: #0f0f12; }
+  :is(.nav-in, .pricecard, .band, .cta-box, .lab, .plan)::after { display: none; }
+  :is(.card, .fitem, .bcard, .toc-box, .stat, .tile, .note) { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(.card, .tile, .bcard):hover { transform: none; }
+}
+
+/* ---------- keep the rest of the page in the same family: rounded corners ---------- */
+.tile.dark, .tile.lime, .stat.dark, .codecard, .mini, .appframe, .pricecard, .shot, .post-hero, .article-body img, .article-body pre { border-radius: var(--g-radius); }
+.tile.lime .badge { border-radius: 12px; }
+.btn, .lab-tabs button { border-radius: 14px; }
+.btn-sm { border-radius: 12px; }
+.eyebrow, .tag, .blog-tags a { border-radius: 999px; }
+.ico { border-radius: 12px; }
+.mini.light { border-radius: 14px; }
+.appframe { box-shadow: 0 30px 80px rgba(17, 17, 17, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.5); }

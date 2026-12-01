@@ -1,6 +1,7 @@
 import React from "react";
-import { Minus, Square, X, Zap, Plus } from "lucide-react";
+import { Minus, Square, X, Plus } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import logoMark from "../assets/logo-mark.png";
 
 const isMac =
   typeof navigator !== "undefined" &&
@@ -26,9 +27,21 @@ export const TitleBar: React.FC = () => {
     >
       {/* Left: App Logo + Title */}
       <div className="flex items-center gap-3 pointer-events-none">
-        <div className="w-6 h-6 rounded-lg gradient-accent flex items-center justify-center text-white shadow-sm">
-          <Zap className="w-4 h-4 fill-current" />
-        </div>
+        {/* The BoltGrab mark (bolt + arrow) with its background removed, drawn in the text colour: black in the light theme. */}
+        <span
+          aria-hidden="true"
+          className="block h-6 w-6 bg-[var(--text-primary)]"
+          style={{
+            WebkitMaskImage: `url(${logoMark})`,
+            maskImage: `url(${logoMark})`,
+            WebkitMaskSize: "contain",
+            maskSize: "contain",
+            WebkitMaskRepeat: "no-repeat",
+            maskRepeat: "no-repeat",
+            WebkitMaskPosition: "center",
+            maskPosition: "center",
+          }}
+        />
         <span className="text-[13px] text-[var(--text-primary)]">
           BoltGrab <span className="text-[var(--text-secondary)]">1.0</span>
         </span>

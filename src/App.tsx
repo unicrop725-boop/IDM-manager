@@ -58,7 +58,7 @@ import type {
 
 export default function App() {
   const [theme, setTheme] = useState<"dark" | "light">(() => {
-    return (localStorage.getItem("flowget_theme") as "dark" | "light") || "dark";
+    return (localStorage.getItem("flowget_theme") as "dark" | "light") || (IS_DEMO ? "light" : "dark");
   });
 
   const [downloads, setDownloads] = useState<Record<string, DownloadInfo>>({});

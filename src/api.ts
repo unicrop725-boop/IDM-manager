@@ -68,7 +68,7 @@ const mockSettings: Settings = {
   startWithWindows: true,
   fileTypes: "ZIP,RAR,7Z,EXE,MSI,ISO,MP4,MKV,MP3,PDF",
   language: "English",
-  theme: "dark",
+  theme: IS_DEMO ? "light" : "dark", // the website demo opens in the light theme
   autoExtract: true,
   virusScan: true,
   openFolderOnComplete: false,

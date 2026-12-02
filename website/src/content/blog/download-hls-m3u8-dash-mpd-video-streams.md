@@ -1,6 +1,6 @@
 ---
-title: "How to download HLS (.m3u8) and DASH (.mpd) video streams"
-description: "What .m3u8 and .mpd files are, why streams are not single files, and how to save a stream you may keep with yt-dlp, ffmpeg or a download manager."
+title: "M3U8 downloader for Windows: save HLS and DASH video streams"
+description: "An m3u8 downloader for Windows and Chrome: what .m3u8 and .mpd files are, why streams are not single files, and how to save one you may keep with yt-dlp, ffmpeg or BoltGrab."
 pubDate: 2026-11-23T07:00:00Z
 tags: ["video", "streaming", "ffmpeg"]
 cover: "/img/blog/download-hls-m3u8-dash-mpd-video-streams.jpg"
@@ -18,7 +18,7 @@ You find a video, the player works, but there is no download button, and the add
 
 > Only download videos you own, that are in the public domain or licensed for download, or that you have permission to save. Videos protected by DRM (paid streaming services) are not something to download, and BoltGrab refuses them.
 
-## What HLS and DASH are
+## What an m3u8 file is, and what HLS and DASH are
 
 The two common streaming formats are:
 
@@ -66,7 +66,7 @@ ffmpeg -i "https://example.com/video/master.m3u8" -c copy video.mp4
 
 This takes the best stream by default. It is quick, but you have less control over quality and no resume if the connection drops.
 
-## Option 3: a download manager
+## Option 3: an m3u8 downloader with a Chrome, Edge and Brave extension
 
 BoltGrab puts this into the video itself. A small Download button appears on the video with a list of qualities and a recommended choice (the best up to 1080p), with an audio-only option. For pages where the video is hidden behind a stream, it uses the playlist the player loaded. The first time a video needs extra components, BoltGrab sets them up for you and verifies them, so there is nothing to install or configure. See the [video section of the feature list](/features/#video).
 

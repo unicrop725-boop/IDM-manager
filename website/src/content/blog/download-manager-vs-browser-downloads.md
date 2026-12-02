@@ -67,4 +67,4 @@ You probably do not need a manager if you mostly download small files, your conn
 4. **Clear errors** instead of vague codes.
 5. **Active development:** sites change, and tools must keep up.
 
-BoltGrab is built around these points. See the [full feature list](/features/) or, if you are coming from another manager, [how to move your downloads over from IDM](/switch-from-idm/).
+Choosing one? Read our guide to the [best download manager for Windows 11](/blog/best-download-manager-for-windows-11/). BoltGrab is built around these points. See the [full feature list](/features/) or, if you are coming from another manager, [how to move your downloads over from IDM](/switch-from-idm/).

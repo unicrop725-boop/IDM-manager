@@ -1,12 +1,14 @@
 ---
-title: "How to resume a broken download on Windows, step by step"
-description: "Why downloads stop halfway, when they can be resumed, and how to continue from where they stopped instead of downloading the whole file again."
+title: "How to resume a failed download in Chrome and on Windows"
+description: "How to resume a failed download in Chrome or Edge, even after a shutdown: why downloads stop halfway, when they can continue, and what to do when they cannot."
 pubDate: 2026-11-23T09:00:00Z
 tags: ["resume", "windows", "troubleshooting"]
 cover: "/img/blog/how-to-resume-a-broken-download.jpg"
 coverAlt: "A download progress bar that stops partway and then continues"
 featured: true
 faq:
+  - q: "How do I resume a download in Chrome after shutting down?"
+    a: "Open Chrome and press Ctrl + J. If the file is still listed with a Resume button, click it. If the link has expired or the server no longer supports ranges, you will only see Retry and need a fresh link from the original page."
   - q: "Can every broken download be resumed?"
     a: "No. A download can only continue if the server supports byte-range requests and the file has not changed since you started. Most large file hosts support ranges; some dynamic or protected downloads do not."
   - q: "Why does my browser say 'Failed - Network error' at 98%?"
@@ -35,7 +37,7 @@ For this to be safe, two things must hold:
 1. **The server supports ranges.** It announces this with an `Accept-Ranges: bytes` header.
 2. **The file has not changed.** Programs check the file size and a version tag (the `ETag` or `Last-Modified` header). If those differ, the bytes you already have belong to a different file, and continuing would corrupt it.
 
-## Try this first: resume in your browser
+## How to resume a failed download in Chrome or Edge
 
 Most browsers keep a partial download and offer a resume option:
 
@@ -44,6 +46,12 @@ Most browsers keep a partial download and offer a resume option:
 3. If it only offers **Retry** or the file starts from 0%, the link expired or the server does not support ranges.
 
 Browsers can only resume when the original link still works, which is exactly the case that often fails.
+
+## How to resume a download after a shutdown or restart
+
+If you shut the PC down or the browser closed in the middle of a download, open the browser again and go to the downloads page (`Ctrl + J`). A partly downloaded file usually still shows there with a **Resume** button. Click it before the link expires. If it only offers **Retry**, get a new link from the original page and start again.
+
+A download manager is more forgiving here. BoltGrab keeps the progress on disk, so downloads that were running when you shut down continue by themselves the next time it starts.
 
 ## Why a download manager resumes more reliably
 

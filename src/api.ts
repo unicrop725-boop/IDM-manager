@@ -76,7 +76,7 @@ const mockSettings: Settings = {
   smartNaming: true,
   resumeOnStart: true,
   clipboardMonitor: true,
-  background: "flow",
+  background: IS_DEMO ? "none" : "flow", // the website demo shows a plain list background
   defaultDrive: "",
 };
 

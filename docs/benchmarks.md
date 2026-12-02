@@ -20,26 +20,99 @@ Network behaviour in sections 1 to 3 comes from a local test server that misbeha
 
 ## 1. Engine vs. simple strategies, bad-network scenarios
 
-`cargo run --release -p flowget-engine --example bench -- --runs 3`. Median time to receive the whole
+Re-run on **2026-12-02** on the same machine, release build of the current code
+(`cargo run --release -p flowget-engine --example bench -- --runs 3`). Median time to receive the whole
 file over 3 runs (min-max in brackets, lower is better). "8 fixed" is a plain segmented downloader: 8
 connections, fixed segments, ordinary retry. **It is not IDM.** Every file was verified against the
-expected SHA-256.
+expected SHA-256 (all matched). The 2026-11-21 run is kept at the end of this section.
 
-| Scenario | single connection | 8 fixed connections | adaptive (FlowGet) | adaptive vs 8 fixed |
+| Scenario | single connection | 8 fixed connections | adaptive (BoltGrab) | adaptive vs 8 fixed |
 |---|---|---|---|---|
-| A. Healthy server, each connection capped at 4 MiB/s (32 MiB) | 14.6 s | 3.7 s | 3.4 s | 1.1x faster |
-| B. One slow connection (256 KiB/s) | 14.4 s | 16.5 s | 5.5 s | 3.0x faster |
-| C. A connection goes silent | 15.3 s | 32.0 s | 4.0 s | 8.0x faster |
-| D. Server tolerates only 3 connections | 14.6 s | 9.2 s | 6.2 s | 1.5x faster |
-| E. Flaky link (responses cut every 1 MiB, 16 MiB) | 9.5 s | 2.1 s | 2.2 s | about equal |
-| F. 5-second internet outage | 21.9 s | 10.7 s | 11.5 s | **0.9x (slightly slower)** |
-| G. 30-second internet outage | 70.3 s | 61.4 s | 36.6 s | 1.7x faster |
+| A. Healthy server, each connection capped at 4 MiB/s (32 MiB) | 13.7 s (13.6-14.0) | 3.4 s (3.2-3.5) | 3.3 s (3.2-3.4) | about equal (1.0x) |
+| B. One slow connection (256 KiB/s) | 14.4 s (13.5-14.7) | 16.3 s (16.3-16.7) | 5.0 s (4.7-5.0) | 3.3x faster |
+| C. A connection goes silent | 14.8 s (14.0-15.4) | 32.0 s (32.0-32.1) | 4.2 s (4.1-4.2) | 7.7x faster |
+| D. Server tolerates only 3 connections | 15.3 s (13.9-15.5) | 8.5 s (8.5-9.3) | 7.4 s (6.4-7.6) | 1.1x faster |
+| E. Flaky link (responses cut every 1 MiB, 16 MiB) | 9.7 s (9.5-9.7) | 2.2 s (2.1-2.2) | 2.2 s (2.2-2.2) | about equal (1.0x) |
+| F. 5-second internet outage | 21.2 s (21.1-22.1) | 10.7 s (10.6-11.7) | 11.7 s (11.7-11.8) | **0.9x (slightly slower)** |
+| G. 30-second internet outage | 46.8 s (43.7-80.5) | 65.2 s (35.3-66.7) | 35.8 s (35.7-36.1) | 1.8x faster |
 
 Extra data the server had to send was at most 1% over the file size in every case.
 
+Scenario G varied a lot between runs for the single-connection and fixed modes (44-81 s and 35-67 s),
+depending on exactly when the outage hit; the adaptive engine stayed within 35.7-36.1 s.
+
 What this supports: work stealing and stall detection make a large difference when one connection is slow
 or dead (B, C), and the network supervisor roughly halves recovery from a long outage (G). It does not
-show a gain on a healthy link (A) or a short outage (F).
+show a gain on a healthy link (A), a flaky link (E) or a short outage (F), where it is slightly slower.
+
+**Repeat with progress traces (2026-12-02).** The bench tool gained `--timeline <dir>`, which also writes
+how many bytes had arrived about every 100 ms for each run (`<dir>/<scenario>-<mode>-<run>.csv`). It was run
+for scenarios B, C, F and G with 3 runs each; these are the curves and the "every run" dots on the website's
+performance page (`website/src/lib/traces.ts`). Medians of this repeat (single / 8 fixed / adaptive):
+
+| Scenario | single | 8 fixed | adaptive | adaptive vs 8 fixed |
+|---|---|---|---|---|
+| B. One slow connection | 13.8 s | 16.3 s | 5.0 s | 3.3x faster |
+| C. A connection goes silent | 14.2 s | 32.1 s | 4.1 s | 7.7x faster |
+| F. 5-second internet outage | 21.0 s | 10.7 s | 10.9 s | about equal (1.0x) |
+| G. 30-second internet outage | 45.9 s | 64.9 s | 36.8 s | 1.8x faster |
+
+All files matched their SHA-256. F came out about equal here and 0.9x in the first run, so treat F as
+"no gain, possibly a little slower". In G the 8-fixed and single modes again varied widely (35.7-66.5 s and
+45.2-76.9 s); the adaptive engine stayed at 36.8 s in all three runs.
+
+<details>
+<summary>Earlier run, 2026-11-21 (same machine)</summary>
+
+| Scenario | single | 8 fixed | adaptive | adaptive vs 8 fixed |
+|---|---|---|---|---|
+| A | 14.6 s | 3.7 s | 3.4 s | 1.1x faster |
+| B | 14.4 s | 16.5 s | 5.5 s | 3.0x faster |
+| C | 15.3 s | 32.0 s | 4.0 s | 8.0x faster |
+| D | 14.6 s | 9.2 s | 6.2 s | 1.5x faster |
+| E | 9.5 s | 2.1 s | 2.2 s | about equal |
+| F | 21.9 s | 10.7 s | 11.5 s | 0.9x (slightly slower) |
+| G | 70.3 s | 61.4 s | 36.6 s | 1.7x faster |
+
+</details>
+
+## 1b. Against aria2 (2026-12-02)
+
+aria2 1.37.0 is a mature open-source downloader that can be driven from a script, so it is the one named product
+measured here. `src-tauri/engine/examples/extbench.rs` starts it against the same local test server and scenarios as
+section 1 (A, B, C, F, G), 3 runs each, and checks every file's SHA-256:
+
+`cargo run --release -p flowget-engine --example extbench -- --exe <path>\aria2c.exe --runs 3 --only A,B,C,F,G`
+
+The binary was the official `aria2-1.37.0-win-64bit-build1.zip` from github.com/aria2/aria2; its SHA-256
+(67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288) matches the winget community manifest. Two settings:
+
+* **aria2, 8 connections**: `-x8 -s8 -k1M` and aria2's defaults otherwise (its own default is 1 connection per server).
+* **aria2, 8 connections, tuned**: the same plus `--max-tries=0 --retry-wait=1 --connect-timeout=5 --timeout=10
+  --lowest-speed-limit=64K`, what an informed user would set for a bad connection. This is our choice; other
+  settings could do better or worse.
+
+Median over 3 runs (min-max in brackets, seconds, lower is better). BoltGrab is the section 1 median.
+
+| Scenario | BoltGrab | aria2, 8 connections | aria2, tuned |
+|---|---|---|---|
+| A. Healthy server | 3.3 | 2.0 (2.0-2.0) | 2.0 (2.0-2.0) |
+| B. One slow connection | 5.0 | 4.0 (4.0-4.0) | 4.0 (4.0-4.0) |
+| C. A connection goes silent | **4.2** | 10.9 (10.6-10.9) | 10.8 (10.7-15.1) |
+| F. 5-second outage | 11.7 | **gave up in 3 of 3 runs** (after 0.5-0.7 s) | 7.3 (7.2-7.4) |
+| G. 30-second outage | 35.8 | **gave up in 3 of 3 runs** (after 0.5 s) | 32.3 (31.9-32.3) |
+
+What this supports, and what it does not:
+
+* aria2 is **faster than BoltGrab** on a healthy link (A), with one slow connection (B), and, tuned, through both
+  outages (F by 1.6x, G by 1.1x). It opens all 8 connections at once; BoltGrab starts with 4 and adds one at a time.
+* BoltGrab is **faster when a connection goes silent** (C): about 2.6x, even against the tuned aria2, because it
+  closes and reopens the stalled connection after 3 s while aria2 waits for its 10 s timeout.
+* **With no settings changed**, aria2 gave up within a second in both outage scenarios (default: 5 tries, no wait,
+  exit code 1) while BoltGrab carried on and finished. A user would need to know to tune it or rerun with `-c`.
+* aria2 is timed until its process exits, BoltGrab until its last byte arrives (see bench.rs), a difference of a
+  fraction of a second in BoltGrab's favour; scenario A shows the size of the effect is small next to the gaps above.
+* Same limits as section 1: one PC, a local server, not a real WAN.
 
 ## 2. Hard kill ("power cut") and resume
 
@@ -105,7 +178,7 @@ The real app with 10,001 rows in its database started and idled normally (sectio
 
 | Item | Why not |
 |---|---|
-| **Comparison with IDM** (4 network conditions x 100 MB / 1 GB / 5 GB) | IDM is installed here but cannot be driven reliably or non-intrusively from a script, and the conditions below could not be produced. No IDM figure in this repository is a measurement. |
+| **Comparison with IDM, Free Download Manager, JDownloader** (4 network conditions x 100 MB / 1 GB / 5 GB). aria2 *is* measured, see 1b. | IDM is installed here but cannot be driven reliably or non-intrusively from a script, and the conditions below could not be produced. No IDM figure in this repository is a measurement. |
 | **Turbo Mode** (Wi-Fi + hotspot) | The machine has one network adapter. The binding code exists (connections are bound to an adapter's local address) but its speed-up is unmeasured. |
 | **Real slow-3G / lossy / unstable WAN** | No network shaper (Clumsy, netem, a router) was available. Sections 1 to 3 use a misbehaving local server instead, which is reproducible but not the same thing. |
 | **5 GB files** | Disk write speed on this machine and the time budget; the largest real runs were 1 GiB (acceptance) and 256 MiB (hard kill). |

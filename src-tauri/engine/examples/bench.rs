@@ -163,6 +163,16 @@ fn config(dir: &std::path::Path, mode: Mode) -> EngineConfig {
 struct Sample {
     secs: f64,
     sent_ratio: f64,
+    /// (seconds since the start, bytes received so far), about every 100 ms. Written out with `--timeline <dir>`.
+    trace: Vec<(f64, u64)>,
+}
+
+/// Records a progress point at most every 100 ms.
+fn sample(trace: &mut Vec<(f64, u64)>, t0: Instant, downloaded: u64) {
+    let t = t0.elapsed().as_secs_f64();
+    if trace.last().map_or(true, |(lt, _)| t - lt >= 0.1) {
+        trace.push((t, downloaded));
+    }
 }
 
 async fn run_once(sc: &Scenario, mode: Mode) -> Result<Sample, String> {
@@ -186,9 +196,15 @@ async fn run_once(sc: &Scenario, mode: Mode) -> Result<Sample, String> {
 
     let poll = || tokio::time::sleep(Duration::from_millis(10));
     let deadline = Duration::from_secs(150);
+    let mut trace: Vec<(f64, u64)> = vec![(0.0, 0)];
 
     if let Some(outage) = sc.outage {
-        while engine.info(&info.id).map(|i| i.downloaded * 4 < sc.size).unwrap_or(false) {
+        loop {
+            let Ok(d) = engine.info(&info.id).map(|i| i.downloaded) else { break };
+            sample(&mut trace, t0, d);
+            if d * 4 >= sc.size {
+                break;
+            }
             if t0.elapsed() > deadline {
                 return Err("timed out before the outage".into());
             }
@@ -197,14 +213,18 @@ async fn run_once(sc: &Scenario, mode: Mode) -> Result<Sample, String> {
         server.set_offline(true);
         net.up.store(false, Ordering::SeqCst);
         net.changed.notify_one();
+        let d_at_cut = engine.info(&info.id).map(|i| i.downloaded).unwrap_or(0);
+        trace.push((t0.elapsed().as_secs_f64(), d_at_cut)); // flat during the outage
         tokio::time::sleep(outage).await;
         server.set_offline(false);
         net.up.store(true, Ordering::SeqCst);
         net.changed.notify_one();
+        trace.push((t0.elapsed().as_secs_f64(), d_at_cut));
     }
 
     loop {
         let i = engine.info(&info.id).map_err(|e| e.user_message())?;
+        sample(&mut trace, t0, i.downloaded);
         if i.downloaded >= sc.size {
             break;
         }
@@ -217,6 +237,7 @@ async fn run_once(sc: &Scenario, mode: Mode) -> Result<Sample, String> {
         poll().await;
     }
     let secs = t0.elapsed().as_secs_f64();
+    trace.push((secs, sc.size));
 
     // Let it finish (fsync, size check) and make sure the bytes are right.
     let done = loop {
@@ -236,7 +257,7 @@ async fn run_once(sc: &Scenario, mode: Mode) -> Result<Sample, String> {
         return Err("CHECKSUM MISMATCH".into());
     }
     let sent = server.stats.bytes_sent.load(Ordering::SeqCst) as f64;
-    Ok(Sample { secs, sent_ratio: sent / sc.size as f64 })
+    Ok(Sample { secs, sent_ratio: sent / sc.size as f64, trace })
 }
 
 fn median(v: &mut [f64]) -> f64 {
@@ -254,6 +275,11 @@ async fn main() {
     let runs: usize = arg(&args, "--runs").and_then(|v| v.parse().ok()).unwrap_or(3).max(1);
     let only = arg(&args, "--only"); // e.g. --only B
     let out_path = arg(&args, "--out");
+    // --timeline <dir>: also write each run's progress over time as <dir>/<scenario letter>-<mode>-<run>.csv
+    let timeline_dir = arg(&args, "--timeline");
+    if let Some(d) = &timeline_dir {
+        std::fs::create_dir_all(d).expect("create timeline dir");
+    }
     if args.iter().any(|a| a == "--describe") {
         for sc in scenarios() {
             println!("{}\n    {}", sc.name, sc.what);
@@ -284,6 +310,19 @@ async fn main() {
                 match run_once(&sc, mode).await {
                     Ok(s) => {
                         eprintln!("   {:<20} run {}: {:>6.2}s  (server sent {:.2}x the file)", mode.label(), r + 1, s.secs, s.sent_ratio);
+                        if let Some(d) = &timeline_dir {
+                            let key = match mode {
+                                Mode::Single => "single",
+                                Mode::Fixed8 => "fixed",
+                                Mode::Adaptive => "bolt",
+                            };
+                            let letter = sc.name.chars().next().unwrap_or('X');
+                            let mut csv = String::from("t_secs,bytes\n");
+                            for (t, b) in &s.trace {
+                                csv.push_str(&format!("{t:.3},{b}\n"));
+                            }
+                            let _ = std::fs::write(format!("{d}/{letter}-{key}-{}.csv", r + 1), csv);
+                        }
                         secs.push(s.secs);
                         sent.push(s.sent_ratio);
                     }

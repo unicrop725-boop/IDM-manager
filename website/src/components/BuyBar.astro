@@ -1,0 +1,14 @@
+---
+import { SITE, buyHref } from "../config";
+---
+<!-- Sticky "buy" bar. public/js/buybar.js shows it after the first screen and hides it near the pricing card, bands and footer. -->
+<aside class="buybar" id="buybar" aria-label={`Buy ${SITE.name}`} hidden>
+  <div class="buybar-in">
+    <img class="buybar-icon" src="/img/icon-128.png" alt="" width="40" height="40" />
+    <div class="buybar-text">
+      <strong>{SITE.name} for Windows</strong>
+      <span>One-time purchase · free 1.x updates</span>
+    </div>
+    <a class="buybar-btn" href={buyHref()}>Get it for ${SITE.priceUsd}</a>
+  </div>
+</aside>

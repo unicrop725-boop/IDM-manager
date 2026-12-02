@@ -1,0 +1,63 @@
+---
+// "Every run": one small panel per test with three lanes (one connection, plain 8-part, BoltGrab) and a dot for each of the
+// 3 runs, so you can see how steady each method is, not just its median. Pure SVG, drawn at build time.
+interface Runs {
+  single: number[];
+  fixed: number[];
+  bolt: number[];
+}
+interface Panel {
+  id: string;
+  name: string;
+  runs: Runs;
+}
+interface Props {
+  panels: Panel[];
+}
+const { panels } = Astro.props;
+
+const W = 400, H = 170, L = 78, R = 18, T = 14, B = 34;
+const pw = W - L - R;
+const lanes = [
+  { key: "single", label: "1 connection", cls: "lc-single" },
+  { key: "fixed", label: "Plain 8-part", cls: "lc-fixed" },
+  { key: "bolt", label: "BoltGrab", cls: "lc-bolt" },
+] as const;
+const median = (a: number[]) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+const nice = (max: number) => {
+  const step = max > 60 ? 20 : max > 30 ? 10 : max > 12 ? 5 : 2;
+  const top = Math.ceil(max / step) * step;
+  const ticks: number[] = [];
+  for (let v = 0; v <= top; v += step) ticks.push(v);
+  return { top, ticks };
+};
+---
+<div class="ds-grid">
+  {panels.map((p) => {
+    const all = [...p.runs.single, ...p.runs.fixed, ...p.runs.bolt];
+    const { top, ticks } = nice(Math.max(...all));
+    const sx = (v: number) => L + (v / top) * pw;
+    const laneY = (i: number) => T + 22 + i * ((H - T - B - 22) / 2);
+    return (
+      <figure class="ds-panel">
+        <figcaption><b>{p.id}. {p.name}</b></figcaption>
+        <svg class="lc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${p.name}: every run. ${lanes.map((l) => `${l.label} ${p.runs[l.key].join(", ")} seconds`).join("; ")}.`}>
+          {ticks.map((v) => (
+            <g>
+              <line class="lc-grid" x1={sx(v)} x2={sx(v)} y1={T} y2={H - B}></line>
+              <text class="lc-tick" x={sx(v)} y={H - B + 18} text-anchor="middle">{v} s</text>
+            </g>
+          ))}
+          {lanes.map((l, i) => (
+            <g>
+              <text class="ds-lane" x={L - 10} y={laneY(i) + 4} text-anchor="end">{l.label}</text>
+              <line class="ds-track" x1={L} x2={W - R} y1={laneY(i)} y2={laneY(i)}></line>
+              <line class={`ds-median ${l.cls}`} x1={sx(median(p.runs[l.key]))} x2={sx(median(p.runs[l.key]))} y1={laneY(i) - 11} y2={laneY(i) + 11}></line>
+              {p.runs[l.key].map((v, ri) => <circle class={`lc-dot ${l.cls}`} cx={sx(v)} cy={laneY(i)} r="5.5" tabindex="0" data-tip={`${p.id}. ${p.name}|${l.label}: ${v.toFixed(1)} s|${["Fastest", "Middle", "Slowest"][ri] ?? "Run"} of 3 runs`}></circle>)}
+            </g>
+          ))}
+        </svg>
+      </figure>
+    );
+  })}
+</div>

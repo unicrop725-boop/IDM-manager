@@ -1,0 +1,31 @@
+---
+import { SITE } from "../config";
+
+// "Ask AI about BoltGrab": each icon opens that assistant in a NEW TAB with a ready-made question about the product.
+// The question only names the product and points at /llms.txt (a plain-text summary of the site). Nothing about the
+// visitor is sent.
+const site = (Astro.site?.href ?? "https://boltgrab.online/").replace(/\/$/, "");
+const host = new URL(site).host;
+const question = `What is ${SITE.name} (${host}), the download manager for Windows? Summarise what it does, who it is for and how it compares with other download managers. Use ${site}/llms.txt`;
+const q = encodeURIComponent(question);
+
+const targets = [
+  { name: "ChatGPT", href: `https://chatgpt.com/?q=${q}`, icon: "/img/ai/chatgpt.svg" },
+  { name: "Claude", href: `https://claude.ai/new?q=${q}`, icon: "/img/ai/claude.svg" },
+  { name: "Perplexity", href: `https://www.perplexity.ai/search?q=${q}`, icon: "/img/ai/perplexity.svg" },
+  { name: "Google AI Mode", href: `https://www.google.com/search?udm=50&q=${q}`, icon: "/img/ai/google.svg" },
+  { name: "Grok", href: `https://grok.com/?q=${q}`, icon: "/img/ai/grok.svg" },
+];
+---
+<div class="ask-ai">
+  <span class="ask-ai-label">Ask AI about {SITE.name}</span>
+  <ul class="ask-ai-list">
+    {targets.map((t) => (
+      <li>
+        <a href={t.href} target="_blank" rel="noopener noreferrer" aria-label={`Ask ${t.name} about ${SITE.name} (opens in a new tab)`} title={`Ask ${t.name}`}>
+          <img src={t.icon} alt="" width="22" height="22" loading="lazy" />
+        </a>
+      </li>
+    ))}
+  </ul>
+</div>

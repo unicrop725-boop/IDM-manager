@@ -1,0 +1,214 @@
+---
+import Base from "../layouts/Base.astro";
+import { SITE, buyHref } from "../config";
+import CompareFinder from "../components/CompareFinder.astro";
+import CompareVisuals from "../components/CompareVisuals.astro";
+import AriaCompare from "../components/AriaCompare.astro";
+import { ARIA2_COMMANDS, ARIA2_VERSION, ARIA2_RUN_DATE } from "../lib/extbench";
+import { PRODUCTS, GROUPS, CHECKED } from "../lib/compare";
+import type { Cell } from "../lib/compare";
+
+const others = PRODUCTS.filter((p) => p.id !== "bolt");
+const short: Record<string, string> = { bolt: SITE.name, idm: "IDM", fdm: "FDM", jd: "JDownloader", aria2: "aria2" };
+
+const jsonLd = [{ "@context": "https://schema.org", "@type": "WebPage", name: `${SITE.name} compared with IDM, Free Download Manager, JDownloader and aria2`, url: new URL("/compare/", Astro.site).href }];
+---
+<Base
+  fullTitle
+  title={`IDM alternative for Windows: ${SITE.name} vs IDM, FDM, JDownloader`}
+  description={`${SITE.name} as an IDM alternative for Windows: a fact-checked comparison with Internet Download Manager, Free Download Manager, JDownloader 2 and aria2, including where ${SITE.name} is behind.`}
+  current="compare"
+  buyBar
+  charts
+  jsonLd={jsonLd}
+>
+  <link slot="head" rel="stylesheet" href={"/css/home.css?v=" + Date.now()} />
+  <link slot="head" rel="stylesheet" href={"/css/guide.css?v=" + Date.now()} />
+
+  <section class="page-head" style="padding-bottom: 8px;">
+    <div class="wrap">
+      <span class="eyebrow">Compare</span>
+      <h1>{SITE.name} as an IDM alternative, next to the others.</h1>
+      <p>Facts only, read from each product's own website on {CHECKED}. A tick means the vendor's page says it. “Not stated” means that page does not mention it, which is not the same as missing. {SITE.name}'s weak spots are in the table too.</p>
+    </div>
+  </section>
+
+  <!-- ======================= Find your match ======================= -->
+  <section style="padding-top: 28px;">
+    <div class="wrap">
+      <CompareFinder />
+    </div>
+  </section>
+
+  <!-- ======================= At a glance ======================= -->
+  <section style="padding-top: 16px;">
+    <div class="wrap">
+      <div class="sec-head" style="margin-bottom: 22px;">
+        <div class="eyebrow">At a glance</div>
+        <h2>Three quick pictures</h2>
+      </div>
+      <CompareVisuals />
+    </div>
+  </section>
+
+  <!-- ======================= Speed against aria2 ======================= -->
+  <section id="aria2" style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Speed, measured against aria2</div>
+        <h2>Against aria2, the picture is mixed.</h2>
+        <p>aria2 is a mature open-source downloader and the one product here we could run fairly from a script. Same test server, same five tests, three runs each, every file checked against its SHA-256. Run {ARIA2_RUN_DATE}.</p>
+      </div>
+      <AriaCompare />
+
+      <div class="grid g3" style="margin-top: 22px;">
+        <article class="card">
+          <h3>Where aria2 was faster</h3>
+          <p>On a healthy link (2.0 s against {SITE.name}'s 3.3 s) and with one slow connection (4.0 s against 5.0 s), because aria2 opens all 8 connections at once. Tuned to retry for as long as it takes, it also finished both internet outages sooner (7.3 s against 11.7 s, and 32.3 s against 35.8 s).</p>
+        </article>
+        <article class="card">
+          <h3>Where {SITE.name} was faster</h3>
+          <p>When a connection went silent: 4.2 s against about 10.8 s, even for a tuned aria2, which waits for its 10-second timeout while {SITE.name} reopens the connection after 3. And with no settings changed: in both outages untuned aria2 gave up in under a second, while {SITE.name} carried on and finished.</p>
+        </article>
+        <article class="card">
+          <h3>Read it with care</h3>
+          <p>One PC, a local test server, three runs per test. aria2 is timed until its program exits and {SITE.name} until its last byte, which favours {SITE.name} by a fraction of a second. “Tuned” is our choice of settings for a bad connection; other settings could do better or worse. A real internet line may behave differently.</p>
+        </article>
+      </div>
+
+      <details class="cmp-details" style="margin-top: 22px;">
+        <summary><span class="cmp-sum-open">Show how aria2 was run</span><span class="cmp-sum-close">Hide</span></summary>
+        <div class="prose" style="margin-top: 6px;">
+          <p>aria2 {ARIA2_VERSION}, the official Windows build from github.com/aria2/aria2 (its SHA-256 matches the winget community record). Exact command lines, with the folder and address filled in for each run:</p>
+          <p><b>aria2, 8 connections:</b> <code>{ARIA2_COMMANDS.aria2}</code></p>
+          <p><b>aria2, 8 connections, tuned:</b> <code>{ARIA2_COMMANDS.tuned}</code></p>
+          <p>aria2's own default is one connection per server, so both runs ask for 8 to match {SITE.name}'s 8. Re-run it yourself with <code>cargo run --release -p flowget-engine --example extbench -- --exe aria2c.exe</code>; the method is in <code>docs/benchmarks.md</code>.</p>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- ======================= In short ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="grid g3">
+        <article class="card">
+          <h3>Where {SITE.name} is strong</h3>
+          <p>Reopening a connection that goes silent after 3 seconds: against a tuned aria2 it finished the stalled-connection test about 2.6 times sooner. Carrying on through an internet outage with no settings: untuned aria2 gave up within a second, {SITE.name} finished. Warnings before you open risky or disguised files, and video, torrents and FTP in one window.</p>
+        </article>
+        <article class="card">
+          <h3>Where it is behind</h3>
+          <p>In our tests a tuned aria2 finished sooner than {SITE.name} in four of five scenarios, including a healthy link (2.0 s against 3.3 s). It runs on Windows only, works with three browsers (Chrome, Edge, Brave), has three languages, and is new: the first release was in November 2026. IDM and Free Download Manager have been around for decades.</p>
+        </article>
+        <article class="card">
+          <h3>What we have not measured</h3>
+          <p>How fast {SITE.name} is next to IDM, FDM or JDownloader. We could not run them fairly from a script, so there is no speed comparison with them on this site, and we will not guess. aria2 is different: it can be scripted, so it is measured below. The “up to 8×” and “up to 10×” figures in the table are the vendors' own claims.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Table ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Side by side</div>
+        <h2>The full table</h2>
+        <p>Every feature we compared, in one place. The first column is {SITE.name}.</p>
+      </div>
+
+      <details class="cmp-details">
+      <summary><span class="cmp-sum-open">Show the full table (25 features)</span><span class="cmp-sum-close">Hide the table</span></summary>
+      <div class="perf-table-wrap cmp-wrap">
+        <table class="perf-table cmp-table">
+          <thead>
+            <tr>
+              <th class="cmp-feat">Feature</th>
+              {PRODUCTS.map((p) => (
+                <th class:list={["cmp-col", p.id === "bolt" && "cmp-bolt"]} scope="col">
+                  <span class="cmp-name">{short[p.id]}</span>
+                  <small>{p.kind}</small>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {GROUPS.map((g) => (
+            <tbody>
+              <tr class="cmp-group"><th colspan={PRODUCTS.length + 1}>{g.title}</th></tr>
+              {g.rows.map((r) => (
+                <tr>
+                  <th scope="row" class="cmp-feat">{r.label}{r.hint && <small>{r.hint}</small>}</th>
+                  {r.cells.map((c: Cell, i) => (
+                    <td class:list={["cmp-cell", PRODUCTS[i].id === "bolt" && "cmp-bolt"]}>
+                      {c.v === "yes" && <span class="cmp-yes" role="img" aria-label="Yes, stated by the vendor">✓</span>}
+                      {c.v === "na" && <span class="cmp-na" title="Not mentioned on the vendor's page">Not stated</span>}
+                      {c.v === "text" && <span class="cmp-text">{c.t}</span>}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      </details>
+      <p class="fine" style="margin-top:14px;">✓ = stated on the vendor's own page. “Not stated” = that page does not mention it (the product may still do it). Products change, so check the vendor before you decide.</p>
+    </div>
+  </section>
+
+  <!-- ======================= Which should I pick ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Which one for you?</div>
+        <h2>An honest guide</h2>
+      </div>
+      <div class="grid g2">
+        <article class="card">
+          <h3>Pick {SITE.name} if…</h3>
+          <ul class="ticks" style="margin:12px 0 0;">
+            <li>you are on Windows 10 or 11 and use Chrome, Edge or Brave</li>
+            <li>your downloads often stall, slow down or drop, and you want them to recover by themselves</li>
+            <li>you want warnings before opening risky files, with no account to create</li>
+            <li>you prefer one payment over a subscription</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Pick something else if…</h3>
+          <ul class="ticks" style="margin:12px 0 0;">
+            <li>you need macOS, Linux or Android (FDM, JDownloader, aria2)</li>
+            <li>you want a free app (FDM, JDownloader, aria2)</li>
+            <li>you use Firefox or Opera, or need to catch downloads from other programs (IDM)</li>
+            <li>you want a scriptable command-line tool (aria2)</li>
+          </ul>
+        </article>
+      </div>
+      <p class="fine" style="margin-top:16px;">Coming from IDM? See <a href="/switch-from-idm/" style="text-decoration:underline;text-underline-offset:3px;">Switch from IDM</a> to bring your downloads along.</p>
+    </div>
+  </section>
+
+  <!-- ======================= Sources ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Sources</div>
+        <h2>Where each fact comes from</h2>
+        <p>Read on {CHECKED}. These are the vendors' own pages, not reviews.</p>
+      </div>
+      <ul class="cmp-sources">
+        <li><b>{SITE.name}</b>: <a href="/features/">our features page</a>, <a href="/download/">download page</a> and <a href="/performance/">performance page</a></li>
+        {others.map((p) => (
+          <li><b>{p.name}</b>: <a href={p.source} rel="noopener nofollow" target="_blank">{p.sourceLabel}</a></li>
+        ))}
+        <li><b>JDownloader installer sizes</b>: <a href="https://jdownloader.org/jdownloader2" rel="noopener nofollow" target="_blank">jdownloader.org/jdownloader2</a></li>
+      </ul>
+      <p class="fine" style="margin-top:14px;">Trademarks belong to their owners. We are not affiliated with any of these products. If something here is wrong or out of date, email <a href={`mailto:${SITE.supportEmail}`} style="text-decoration:underline;text-underline-offset:3px;">{SITE.supportEmail}</a> and we will fix it.</p>
+      <div class="cta-row" style="justify-content:flex-start; margin-top: 28px;">
+        <a class="btn btn-primary" href={buyHref()}>Get {SITE.name} Pro · ${SITE.priceUsd}</a>
+        <a class="btn btn-ghost" href="/performance/">See the measured results</a>
+        <a class="btn btn-ghost" href="/#demo">Try the live demo</a>
+      </div>
+    </div>
+  </section>
+  <script is:inline src={"/js/compare.js?v=" + Date.now()} defer></script>
+</Base>

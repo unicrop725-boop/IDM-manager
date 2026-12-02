@@ -1,17 +1,69 @@
 ---
 import Base from "../layouts/Base.astro";
 import Demo from "../components/Demo.astro";
+import AskAI from "../components/AskAI.astro";
+import LineChart from "../components/LineChart.astro";
+import RatioChart from "../components/RatioChart.astro";
+import { traceSeries, axis, finish, Y_TICKS } from "../lib/chartdata";
+import { SCENARIOS, RESOURCES, MEASURED, speedup } from "../lib/perf";
 import PostCard from "../components/PostCard.astro";
 import { SITE, buyHref } from "../config";
 import { getPosts } from "../lib/blog";
 
 const latest = (await getPosts()).slice(0, 3);
+const scen = (id: string) => SCENARIOS.find((s) => s.id === id)!;
+const times = (id: string) => `${scen(id).bolt.toFixed(1)} s against ${scen(id).fixed.toFixed(1)} s`;
+
+// "And everything else": the smaller features, one line each. Every line comes from the features page (/features/).
+const everything = [
+  { t: "Expired links, refreshed", d: "Many sites use links that stop working. BoltGrab reopens the original page for a fresh link and checks it is the same file." },
+  { t: "Waits for the internet", d: "When the connection drops, downloads wait as “Waiting for network” and continue the moment it is back." },
+  { t: "Resume on restart", d: "Downloads that were running when BoltGrab closed continue by themselves. Ones you paused stay paused." },
+  { t: "Checks the file", d: "The final size is verified, and you can enter a SHA-256, SHA-1 or MD5 checksum. A mismatch is reported clearly." },
+  { t: "Written straight into place", d: "The file is created at full size and every part writes to its own position. Nothing to merge at the end." },
+  { t: "Smart retry", d: "Network errors are retried with growing pauses, for as long as it takes. A connection that dropped while working reconnects at once." },
+  { t: "Stall detection", d: "A connection that receives nothing for 3 seconds is closed and reopened on the bytes still missing." },
+  { t: "HTTP/2 and HTTP/3", d: "Uses HTTP/2 when the server offers it, and tries HTTP/3 (experimental), falling back straight away if it does not work." },
+  { t: "Mirrors", d: "Add extra links to the same file. Each is checked against the main link before it shares the work." },
+  { t: "Paste a link", d: "Type or paste a link in the box at the top and press Enter. The button opens the full dialog." },
+  { t: "A full Add dialog", d: "Choose name, category, folder, queue, connections, checksum, speed limit, proxy, referer, cookies and mirrors." },
+  { t: "Drop Link widget", d: "Drag a link onto the small widget in the corner of the window to start a download." },
+  { t: "Clipboard detection", d: "Copy a file, video or magnet link anywhere and BoltGrab offers to download it. You can switch this off." },
+  { t: "Batch downloads", d: "Paste many links, or use patterns such as img_[001-100].jpg to add a whole sequence at once." },
+  { t: "Site grabber", d: "Crawl a web page to a depth you choose and pick the files you want by type." },
+  { t: "Smart names and duplicates", d: "Messy names can be cleaned automatically, and you are warned about something already in your list." },
+  { t: "Sorted for you", d: "Files go into categories (Music, Videos, Programs and so on) by their ending, each with its own folder." },
+  { t: "You choose what it captures", d: "Take over every file type, or pick only groups such as archives, programs, video or documents." },
+  { t: "Alt-click to skip", d: "Hold Alt while clicking a link to let the browser download it normally." },
+  { t: "Right-click menu", d: "“Download with BoltGrab” on any link, and “Download all links on this page” for pages full of files." },
+  { t: "Opens the app for you", d: "If BoltGrab is closed when you grab something, the extension starts it. If it cannot, the browser downloads the file itself." },
+  { t: "Popup at a glance", d: "The extension shows whether BoltGrab is connected, your free disk space and the downloads found on the page." },
+  { t: "Slow mode", d: "One click at the bottom of the window keeps downloads gentle so calls and browsing stay smooth." },
+  { t: "Metered connections", d: "Phone hotspots and mobile data are held until you are on a normal network, unless you press “Download anyway”." },
+  { t: "Always tells you why", d: "A small badge shows what is limiting or holding your downloads right now, such as a speed limit and its hours." },
+  { t: "Plain-language errors", d: "No vague codes: the list says why a download failed (site not found, disk full, wrong password) and what to do." },
+  { t: "Warnings on risky files", d: "Programs and scripts get a warning, and disguised names such as invoice.pdf.exe get a stronger one." },
+  { t: "A web page instead of your file", d: "If a site answers with a login or error page, the download stops with an explanation and nothing is saved under the wrong name." },
+  { t: "Optional virus lookup", d: "Add your own free VirusTotal key and BoltGrab looks up each finished file's fingerprint. The file is never uploaded." },
+  { t: "Defender and extraction", d: "Optionally scan finished files with Windows Defender, extract archives and open the folder when a download completes." },
+  { t: "Passwords in the Windows vault", d: "Passwords for downloads that need a login are kept in the Windows Credential Manager, not in the app's database." },
+  { t: "Disk Cleaner", d: "Find duplicate links, old finished downloads and failed ones, and see when your download drive is nearly full." },
+  { t: "Search and filters", d: "The sidebar groups downloads by type with counts, and search matches several words across name, link and category." },
+  { t: "Trusted Sites", d: "A curated page of sites we recommend for safe downloads. Downloads from a listed site get a green “Trusted site” mark." },
+  { t: "Bring your downloads along", d: "Import from IDM, JDownloader, Free Download Manager, any file of links, or your browser's download history." },
+  { t: "One-file backup", d: "Save settings, categories, queues and history in one file and restore it on any PC. Passwords and your key are never included." },
+  { t: "Proxies", d: "Use an HTTP or SOCKS5 proxy for all downloads, or for a single one." },
+  { t: "Make it yours", d: "Dark, light or system theme, animated backgrounds (even your own picture), English, Hindi and Gujarati, and start with Windows." },
+];
+
 const site = Astro.site!.href.replace(/\/$/, "");
 
 // One list drives both the visible FAQ and the structured data. `html` may contain links; `text` is the plain version.
 const faqs = [
   { q: "What is BoltGrab?", text: "BoltGrab is a download manager for Windows. It splits each file into many parts and downloads them at the same time, so large files finish sooner, and it carries on where it stopped if your connection drops. It also takes downloads over from Chrome, Edge and Brave.", html: "BoltGrab is a download manager for Windows. It splits each file into many parts and downloads them at the same time, so large files finish sooner, and it carries on where it stopped if your connection drops. It also takes downloads over from Chrome, Edge and Brave." },
   { q: "How is it different from my browser's downloads?", text: "A browser downloads a file over one connection and often has to start again when it fails. BoltGrab uses up to 32 connections for each file, remembers every part it has finished, carries on after Wi-Fi drops, sleep or a restart, and checks the file before you open it.", html: "A browser downloads a file over one connection and often has to start again when it fails. BoltGrab uses up to 32 connections for each file, remembers every part it has finished, carries on after Wi-Fi drops, sleep or a restart, and checks the file before you open it." },
+  { q: "Is BoltGrab really faster?", text: `In our tests it is much faster when a connection is slow or stalls, and about the same as a plain multi-part downloader on a healthy link. When one connection went silent it finished ${scen("C").ratio.toFixed(1)}× sooner (${times("C")}), with one slow connection ${scen("B").ratio.toFixed(1)}× sooner, and through a 30-second outage ${scen("G").ratio.toFixed(1)}× sooner. In a short 5-second outage it was slightly slower.`, html: `In our tests it is much faster when a connection is slow or stalls, and about the same as a plain multi-part downloader on a healthy link. When one connection went silent it finished ${scen("C").ratio.toFixed(1)}× sooner (${times("C")}), with one slow connection ${scen("B").ratio.toFixed(1)}× sooner, and through a 30-second outage ${scen("G").ratio.toFixed(1)}× sooner. In a short 5-second outage it was slightly slower. See the <a href=\"/performance/\">performance page</a> for the method and every number.` },
+  { q: "How does BoltGrab compare with IDM or Free Download Manager?", text: "Honestly, it depends on what you need. IDM, Free Download Manager and JDownloader have been around much longer, and FDM and JDownloader are free and run on more systems. BoltGrab is Windows only and new, but it recovers from stalled connections and dropped internet by itself, warns about risky files, and does video, torrents and FTP in one window. We have not measured its speed against those products, so we make no speed claim about them.", html: "Honestly, it depends on what you need. IDM, Free Download Manager and JDownloader have been around much longer, and FDM and JDownloader are free and run on more systems. BoltGrab is Windows only and new, but it recovers from stalled connections and dropped internet by itself, warns about risky files, and does video, torrents and FTP in one window. We have not measured its speed against those products, so we make no speed claim about them. See the <a href=\"/compare/\">fact-checked comparison</a>." },
   { q: "Is there a free trial?", text: "No. BoltGrab is a paid app: one payment for a lifetime license, with no subscription. Every feature is included.", html: "No. BoltGrab is a paid app: one payment for a lifetime license, with no subscription. Every feature is included." },
   { q: "Do I need to create an account?", text: "No. There is nothing to sign up for. You pay on a secure Dodo Payments page, your license key is shown straight away and emailed to you, and you paste it into the app.", html: "No. There is nothing to sign up for. You pay on a secure Dodo Payments page, your license key is shown straight away and emailed to you, and you paste it into the app." },
   { q: "How do I get and use my license key?", text: "After payment you receive your license key. Install BoltGrab, open Help > Activate License and paste the key. Activating needs the internet once; after that BoltGrab keeps working offline and re-checks the key from time to time. Lost it? Open the Find your license page.", html: "After payment you receive your license key. Install BoltGrab, open <b>Help &gt; Activate License</b> and paste the key. Activating needs the internet once; after that BoltGrab keeps working offline and re-checks the key from time to time. Lost it? <a href=\"/license/\">Find your license</a>." },
@@ -72,6 +124,8 @@ const jsonLd = [
 const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 ---
 <Base
+  buyBar
+  charts
   fullTitle
   title="BoltGrab – Fast, reliable download manager for Windows"
   description="BoltGrab is a fast Windows download manager. It splits files across many connections, resumes after any break and takes over from Chrome, Edge and Brave."
@@ -91,13 +145,35 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
         <a class="btn btn-ghost" href="/#demo">Try the live demo</a>
       </div>
       <p class="meta">One-time payment, lifetime license · Windows 10 &amp; 11 · No account · No ads · No tracking</p>
+      <AskAI />
+
+
+      <!-- ======================= The product, explained simply ======================= -->
+      <div class="hero-explain" id="what">
+        <div class="eyebrow">BoltGrab in plain words</div>
+        <div class="grid g3">
+          <article class="card">
+            <h3>What it is</h3>
+            <p>A Windows program that downloads files for you. You click a download link like always. BoltGrab takes over and finishes the job faster and more reliably than your browser.</p>
+          </article>
+          <article class="card">
+            <h3>Why it is faster</h3>
+            <p>Think of moving boxes from a van into a house. One person carrying one box at a time is slow. A team is fast. Your browser is one person; BoltGrab is the team. If one stops, someone else takes their boxes.</p>
+          </article>
+          <article class="card">
+            <h3>When things go wrong</h3>
+            <p>Wi-Fi drops, the PC restarts, a link expires? BoltGrab waits, remembers every byte it already has, and carries on. You do not start again.</p>
+          </article>
+        </div>
+        <p class="hero-explain-do"><b>What you do:</b> install it, activate your key, add the browser extension. Then keep clicking download links as you always have.</p>
+      </div>
 
       <Demo />
 
       <div class="stats">
         <div class="stat dark"><b>A download manager built for the moments a connection fails.</b><span>Windows 10 &amp; 11</span></div>
         <div class="stat"><strong>32</strong><span>Connections per file</span></div>
-        <div class="stat"><strong>8×</strong><span>Faster when a connection goes silent</span></div>
+        <div class="stat"><strong>{speedup(scen("C")).toFixed(1)}×</strong><span>Faster than a plain 8-part downloader when a connection goes silent</span></div>
         <div class="stat"><strong>${SITE.priceUsd}</strong><span>Once. No subscription</span></div>
       </div>
       <div class="worksw" aria-label="Works with">
@@ -114,30 +190,6 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
   </section>
 
   <!-- ======================= Features (bento) ======================= -->
-  <!-- ======================= In plain words ======================= -->
-  <section id="plain" style="padding-top:0">
-    <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">In plain words</div>
-        <h2>What BoltGrab does, and what you do.</h2>
-      </div>
-      <div class="grid g3">
-        <article class="card">
-          <h3>The problem</h3>
-          <p>A normal download uses one connection. When it stalls, slows down or the link expires, the file stops and you often start again from zero.</p>
-        </article>
-        <article class="card">
-          <h3>What BoltGrab does</h3>
-          <p>It splits the file into parts and fetches them at the same time. A slow or silent connection hands its work to the others, every finished byte is remembered, and the file is checked before you open it.</p>
-        </article>
-        <article class="card">
-          <h3>What you do</h3>
-          <p>Install it, activate your key, add the browser extension. Then click download links the way you always do and BoltGrab takes over.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
   <section id="features" style="padding-top:0">
     <div class="wrap">
       <div class="sec-head">
@@ -213,6 +265,17 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
           <h3>Torrents, FTP and more</h3>
           <p>Magnet links, FTP, FTPS and SFTP, batch patterns like <em>img_[001-100].jpg</em>, and a site grabber for whole folders.</p>
         </article>
+      </div>
+      <div class="fitem everything-box">
+        <h3 class="everything-title">And everything else in version {SITE.version}</h3>
+        <div class="everything">
+          {everything.map((e) => (
+            <div>
+              <h4>{e.t}</h4>
+              <p>{e.d}</p>
+            </div>
+          ))}
+        </div>
       </div>
       <p class="more"><a class="btn btn-ghost" href="/features/">See every feature in detail →</a></p>
     </div>
@@ -290,6 +353,39 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
   </section>
 
   <!-- ======================= Pricing ======================= -->
+  <!-- ======================= Performance, measured ======================= -->
+  <section id="performance" style="padding-top:20px">
+    <div class="wrap">
+      <div class="sec-head center">
+        <div class="eyebrow">Performance, measured</div>
+        <h2>Fast where it counts.<br />Light where it matters.</h2>
+        <p>Every number comes from a test on a real Windows PC, and every downloaded file was checked against its SHA-256. The comparison here is with a plain downloader; against aria2 it is <a href="/compare/#aria2">a mixed picture, and we show that too</a>.</p>
+      </div>
+      <div class="perf-stats">
+        <div class="pstat"><strong>{speedup(scen("C")).toFixed(1)}×</strong><span>faster when a connection goes silent</span><small>{times("C")} for a plain 8-part downloader</small></div>
+        <div class="pstat"><strong>{speedup(scen("B")).toFixed(1)}×</strong><span>faster when one connection is slow</span><small>{times("B")}</small></div>
+        <div class="pstat"><strong>{speedup(scen("G")).toFixed(1)}×</strong><span>faster through a 30-second outage</span><small>{times("G")}</small></div>
+        <div class="pstat"><strong>{RESOURCES.engineIdleMb} MB</strong><span>memory of the download engine</span><small>Up to {RESOURCES.downloading[2].cpuOne}% of one core at {RESOURCES.downloading[2].mbit} Mbit/s</small></div>
+      </div>
+      <h3 class="perf-sub">When one connection goes silent</h3>
+      <p class="perf-cap">How much of the file had arrived at each moment. The plain 8-part downloader stalls and waits; {SITE.name} reopens the stuck connection after 3 seconds and finishes at {finish("C", "bolt").toFixed(1)} s, against {finish("C", "fixed").toFixed(1)} s.</p>
+      <LineChart
+        title="A connection goes silent: progress over time"
+        desc={`Share of the file received against seconds. BoltGrab finished at ${finish("C", "bolt").toFixed(1)} seconds, the plain 8-part downloader at ${finish("C", "fixed").toFixed(1)} seconds.`}
+        series={traceSeries("C")}
+        xMax={axis("C").xMax}
+        xTicks={axis("C").xTicks}
+        yTicks={Y_TICKS}
+        xLabel="Seconds since the download started"
+        yLabel="File received"
+      />
+      <h3 class="perf-sub">How much faster, in every test</h3>
+      <RatioChart />
+      <p class="fine" style="margin-top:18px;">Median of 3 runs on {MEASURED.comparedOn}. The plain 8-part downloader is a simple test tool, not any named product. On a healthy link there is no gain, and we say so.</p>
+      <p class="more"><a class="btn btn-ghost" href="/performance/">See all the numbers, the method and what we have not measured →</a></p>
+    </div>
+  </section>
+
   <!-- ======================= Made for Windows ======================= -->
   <section id="made" style="padding-top:20px">
     <div class="wrap">

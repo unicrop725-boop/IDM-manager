@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import ResultsStrip from "../components/ResultsStrip.astro";
 import { SITE, buyHref } from "../config";
 import { getPosts, formatDate, readingMinutes } from "../lib/blog";
 
@@ -30,6 +31,7 @@ const icons: Record<string, string> = {
 };
 ---
 <Base
+  buyBar
   title='Features: every BoltGrab feature in detail'
   description='Every BoltGrab feature in detail: parallel downloads, resume, browser extension, video downloads, bandwidth control, safety checks, queues, import and backup.'
   current='features'
@@ -51,6 +53,8 @@ const icons: Record<string, string> = {
       </div>
     </div>
   </section>
+
+  <ResultsStrip />
 
   <div class="wrap">
     <div class="feat-layout">
@@ -165,7 +169,7 @@ const icons: Record<string, string> = {
             <div class="fitem"><h3>Everything one click away</h3><p>Pause, resume, restart, move, rename, open, open the folder, extract, scan, refresh a link, share, and see full Properties for any download. Multi-select and keyboard shortcuts included.</p></div>
             <div class="fitem"><h3>Disk space and cleaning</h3><p>See your download drive's free space (it shows a warning gauge when the drive is nearly full), and use the Disk Cleaner to find duplicate links, old finished downloads and failed ones.</p></div>
             <div class="fitem"><h3>Statistics</h3><p>A summary of your downloads, computed from your own list.</p></div>
-            <div class="fitem"><h3>Make it yours</h3><p>Dark, light or system theme, animated backgrounds (including your own picture), English and German, and optional start with Windows.</p></div>
+            <div class="fitem"><h3>Make it yours</h3><p>Dark, light or system theme, animated backgrounds (including your own picture), English, Hindi and Gujarati, and optional start with Windows.</p></div>
           </div>
         </section>
 

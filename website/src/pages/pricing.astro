@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import ResultsStrip from "../components/ResultsStrip.astro";
 import { SITE, buyHref } from "../config";
 
 const faqs = [
@@ -71,6 +72,8 @@ const jsonLd = [
       <p class="lead">One payment of ${SITE.priceUsd} unlocks every feature for up to 2 Windows PCs — no subscriptions, no ads, and no account to create.</p>
     </div>
   </section>
+
+  <ResultsStrip />
 
   <!-- ======================= Main Pricing Card ======================= -->
   <section style="padding-top: 28px;">

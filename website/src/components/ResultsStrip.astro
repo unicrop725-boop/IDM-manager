@@ -1,0 +1,27 @@
+---
+import { SCENARIOS, MEASURED } from "../lib/perf";
+
+// A compact "good results" banner for pages outside the home page. Numbers come from src/lib/perf.ts (real measurements)
+// and the footnote keeps the caveats: no gain on a healthy link, slightly slower in a short outage, and the comparison tool is not IDM.
+const get = (id: string) => SCENARIOS.find((s) => s.id === id)!;
+const items = [
+  { x: get("C").ratio, text: "faster when a connection goes silent" },
+  { x: get("B").ratio, text: "faster when one connection is slow" },
+  { x: get("G").ratio, text: "faster through a 30-second outage" },
+];
+---
+<section class="results-strip" style="padding: 8px 0 24px;">
+  <div class="wrap">
+    <div class="rs-box">
+      <div class="rs-title">
+        <span class="eyebrow">Measured results</span>
+        <p>Tested on a real Windows PC against a plain 8-part downloader. Every file was checked against its SHA-256.</p>
+      </div>
+      <ul class="rs-list">
+        {items.map((i) => <li><b>{i.x.toFixed(1)}×</b><span>{i.text}</span></li>)}
+      </ul>
+      <a class="btn btn-ghost btn-sm" href="/performance/">See all the numbers →</a>
+    </div>
+    <p class="fine" style="margin-top:12px;">Run {MEASURED.comparedOn}. On a healthy connection the two are about equal, and in a short outage BoltGrab was slightly slower. The comparison tool is a simple test downloader, not IDM or any named product.</p>
+  </div>
+</section>

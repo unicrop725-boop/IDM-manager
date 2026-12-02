@@ -4,6 +4,7 @@ const cssHref = "/css/global.css?v=" + Date.now();
 import { SITE } from "../config";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
+import BuyBar from "../components/BuyBar.astro";
 
 interface Props {
   /** The page's own title. The site name is added after it unless `fullTitle` is set. */
@@ -25,6 +26,10 @@ interface Props {
   /** No site header, footer or menu script (sign-in and account pages). */
   bare?: boolean;
   bodyClass?: string;
+  /** Show the sticky "buy" bar. */
+  buyBar?: boolean;
+  /** Load the interactive-charts script. */
+  charts?: boolean;
 }
 
 const {
@@ -42,6 +47,8 @@ const {
   current = "",
   bare = false,
   bodyClass = "",
+  buyBar = false,
+  charts = false,
 } = Astro.props;
 
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
@@ -107,6 +114,9 @@ const pageTitle = fullTitle || title.length > 48 ? title : `${title} | ${SITE.na
       <slot />
     </main>
     {!bare && <Footer />}
+    {!bare && buyBar && <BuyBar />}
+    {!bare && charts && <script is:inline src={"/js/charts.js?v=" + Date.now()} defer></script>}
+    {!bare && buyBar && <script is:inline src={"/js/buybar.js?v=" + Date.now()} defer></script>}
     {!bare && <script is:inline src={"/js/menu.js?v=" + Date.now()}></script>}
     {!bare && <script is:inline src={"/js/analytics.js?v=" + Date.now()} defer></script>}
   </body>

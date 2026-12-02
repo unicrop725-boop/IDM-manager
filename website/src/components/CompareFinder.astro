@@ -1,0 +1,50 @@
+---
+import { PRODUCTS, NEEDS, PRESETS, CHECKED, SOLD, PLATFORMS } from "../lib/compare";
+import { SITE } from "../config";
+
+// "Find your match": tap what matters to you and the cards re-rank. Facts only (see lib/compare.ts):
+//   check = stated by the vendor, cross = known not to be so, question mark = not stated on the vendor's page.
+// The page works without the script (the cards below show every product's basics); /js/compare.js adds the picker.
+const short: Record<string, string> = { bolt: SITE.name, idm: "IDM", fdm: "Free Download Manager", jd: "JDownloader 2", aria2: "aria2" };
+const payload = JSON.stringify({
+  products: PRODUCTS.map((p) => ({ id: p.id, name: short[p.id], kind: p.kind })),
+  needs: NEEDS.map((n) => ({ key: n.key, label: n.label, marks: n.marks.join("") })),
+  presets: PRESETS,
+});
+---
+<div class="finder" data-finder data-payload={payload}>
+  <div class="finder-top">
+    <div>
+      <div class="eyebrow">Find your match</div>
+      <h2>What matters to you?</h2>
+      <p>Tap what you need. The cards re-rank and show, for each product, what its own website states.</p>
+    </div>
+    <button type="button" class="finder-clear" hidden>Clear</button>
+  </div>
+
+  <div class="finder-presets" hidden>
+    {PRESETS.map((p) => <button type="button" class="fpreset" data-keys={p.keys.join(",")}>{p.label}</button>)}
+  </div>
+  <div class="finder-chips" role="group" aria-label="What you need">
+    {NEEDS.map((n) => <button type="button" class="fchip" aria-pressed="false" data-key={n.key}>{n.label}</button>)}
+  </div>
+
+  <div class="finder-legend" aria-hidden="true">
+    <span><i class="fm y">✓</i> stated by the vendor</span>
+    <span><i class="fm n">✕</i> known not to be so</span>
+    <span><i class="fm u">?</i> not stated on its page</span>
+  </div>
+
+  <div class="finder-cards" aria-live="polite">
+    {PRODUCTS.map((p) => (
+      <article class:list={["fcard", p.id === "bolt" && "is-bolt"]} data-id={p.id}>
+        <header>
+          <span class={`fav fav-${p.id}`} aria-hidden="true">{short[p.id].charAt(0)}</span>
+          <div><h3>{short[p.id]}</h3><small>{p.kind}</small></div>
+        </header>
+        <p class="fcard-note"><b>{SOLD[p.id].label}</b><br />Runs on {PLATFORMS[p.id].join(", ")}</p>
+      </article>
+    ))}
+  </div>
+  <p class="fine finder-foot">“Match” counts only what a vendor's page states. A “?” may still be true of the product, so check before you decide. Read on {CHECKED}.</p>
+</div>

@@ -1,0 +1,124 @@
+---
+// A dependency-free SVG line chart, drawn at build time and made interactive by /js/charts.js:
+// hover/touch/arrow-key crosshair with exact values, click a legend item to hide a line, and a Replay button that redraws
+// the lines as a race. Without the script it is still a complete static chart.
+interface Series {
+  name: string;
+  /** CSS class suffix: lc-single, lc-fixed, lc-bolt. */
+  cls: string;
+  points: [number, number][];
+  /** Shown in the legend, e.g. "finished in 4.2 s". */
+  note?: string;
+}
+interface Band {
+  from: number;
+  to: number;
+  label: string;
+}
+interface Props {
+  title: string;
+  desc: string;
+  series: Series[];
+  xMax: number;
+  yMax?: number;
+  xTicks: number[];
+  yTicks: number[];
+  xLabel: string;
+  yLabel: string;
+  bands?: Band[];
+  /** Tick suffixes. */
+  xFmt?: string;
+  yFmt?: string;
+  markers?: boolean;
+  /** Drawing size. A smaller box keeps the text readable when the chart is shown in a half-width card. */
+  w?: number;
+  h?: number;
+  /** Units and decimals used in the tooltip. */
+  xUnit?: string;
+  yUnit?: string;
+  xDec?: number;
+  yDec?: number;
+  /** The cursor jumps between the measured points (used when the points are separate measurements, not a curve). */
+  snap?: boolean;
+  /** Play the replay once when the chart scrolls into view. */
+  autoplay?: boolean;
+}
+const {
+  title, desc, series, xMax, yMax = 100, xTicks, yTicks, xLabel, yLabel, bands = [], xFmt = "", yFmt = "%", markers = false,
+  w = 820, h = 360, xUnit = " s", yUnit = "%", xDec = 1, yDec = 0, snap = false, autoplay = !snap,
+} = Astro.props;
+
+const W = w, H = h, L = 58, R = 26, T = 18, B = 52;
+const pw = W - L - R, ph = H - T - B;
+const sx = (v: number) => L + (v / xMax) * pw;
+const sy = (v: number) => T + ph - (v / yMax) * ph;
+const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${sx(x).toFixed(1)} ${sy(y).toFixed(1)}`).join(" ");
+const uid = "lc" + Math.abs([...title].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7));
+---
+<figure
+  class="lc-fig"
+  data-chart="line"
+  data-l={L} data-t={T} data-pw={pw} data-ph={ph} data-xmax={xMax} data-ymax={yMax}
+  data-xunit={xUnit} data-yunit={yUnit} data-xdec={xDec} data-ydec={yDec}
+  data-snap={snap ? "1" : undefined} data-autoplay={autoplay ? "1" : undefined}
+>
+  <div class="lc-top">
+    <ul class="lc-legend">
+      {series.map((s, i) => (
+        <li>
+          <button type="button" class="lc-key" aria-pressed="true" data-idx={i} title="Click to hide or show this line">
+            <i class={`lc-swatch ${s.cls}`}></i><b>{s.name}</b>{s.note && <span>{s.note}</span>}
+          </button>
+        </li>
+      ))}
+    </ul>
+    {!snap && <button type="button" class="lc-replay" hidden>▶ Replay</button>}
+  </div>
+  <svg class="lc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={`${uid}-t ${uid}-d`} preserveAspectRatio="xMidYMid meet">
+    <title id={`${uid}-t`}>{title}</title>
+    <desc id={`${uid}-d`}>{desc}</desc>
+    <defs>
+      <clipPath id={`${uid}-clip`}><rect class="lc-clip" x={L - 8} y="0" width={pw + 16} height={H}></rect></clipPath>
+    </defs>
+
+    {bands.map((b) => (
+      <g>
+        <rect class="lc-band" x={sx(b.from)} y={T} width={sx(b.to) - sx(b.from)} height={ph}></rect>
+        <text class="lc-band-label" x={(sx(b.from) + sx(b.to)) / 2} y={T + 16} text-anchor="middle">{b.label}</text>
+      </g>
+    ))}
+
+    {yTicks.map((v) => (
+      <g>
+        <line class="lc-grid" x1={L} x2={W - R} y1={sy(v)} y2={sy(v)}></line>
+        <text class="lc-tick" x={L - 10} y={sy(v) + 4} text-anchor="end">{v}{yFmt}</text>
+      </g>
+    ))}
+    {xTicks.map((v) => (
+      <g>
+        <line class="lc-tickmark" x1={sx(v)} x2={sx(v)} y1={T + ph} y2={T + ph + 5}></line>
+        <text class="lc-tick" x={sx(v)} y={T + ph + 20} text-anchor="middle">{v}{xFmt}</text>
+      </g>
+    ))}
+    <line class="lc-axis" x1={L} x2={W - R} y1={T + ph} y2={T + ph}></line>
+    <line class="lc-axis" x1={L} x2={L} y1={T} y2={T + ph}></line>
+
+    <text class="lc-axis-label" x={L + pw / 2} y={H - 8} text-anchor="middle">{xLabel}</text>
+    <text class="lc-axis-label" transform={`translate(14 ${T + ph / 2}) rotate(-90)`} text-anchor="middle">{yLabel}</text>
+
+    <g clip-path={`url(#${uid}-clip)`}>
+      {series.map((s, i) => (
+        <g class="lc-series" data-idx={i} data-name={s.name} data-cls={s.cls} data-pts={s.points.map((p) => p.join(",")).join(";")}>
+          <path class={`lc-line ${s.cls}`} d={path(s.points)} fill="none"></path>
+          {markers && s.points.map(([x, y]) => <circle class={`lc-dot ${s.cls}`} cx={sx(x)} cy={sy(y)} r="4.5"></circle>)}
+          {!markers && <circle class={`lc-dot ${s.cls}`} cx={sx(s.points[s.points.length - 1][0])} cy={sy(s.points[s.points.length - 1][1])} r="4.5"></circle>}
+        </g>
+      ))}
+    </g>
+
+    <g class="lc-cursor" hidden>
+      <line class="lc-cross" x1="0" x2="0" y1={T} y2={T + ph}></line>
+    </g>
+    <rect class="lc-hit" x={L} y={T} width={pw} height={ph} fill="transparent" tabindex="0" role="application" aria-label={`${title}. Use the left and right arrow keys to read values.`}></rect>
+  </svg>
+</figure>

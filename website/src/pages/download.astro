@@ -1,5 +1,6 @@
 ---
 import Base from "../layouts/Base.astro";
+import ResultsStrip from "../components/ResultsStrip.astro";
 import { SITE } from "../config";
 
 const site = Astro.site!.href.replace(/\/$/, "");
@@ -32,8 +33,10 @@ const reqs = [
 ];
 ---
 <Base
-  title={`Download ${SITE.name} for Windows 10 and 11`}
-  description={`Download the ${SITE.name} installer for Windows 10 and 11, with installation steps, system requirements and the browser extension.`}
+  buyBar
+  fullTitle
+  title={`Download Manager for Windows 11 and 10: ${SITE.name} Download`}
+  description={`Download ${SITE.name}, a download manager for Windows 11 and Windows 10 (64-bit). Installer, install steps, system requirements and the Chrome, Edge and Brave extension.`}
   current="download"
   jsonLd={jsonLd}
 >
@@ -44,7 +47,7 @@ const reqs = [
   <section class="hero dl-hero">
     <div class="wrap">
       <span class="eyebrow"><i></i>Windows 10 &amp; 11 · 64-bit</span>
-      <h1>Download {SITE.name} for Windows</h1>
+      <h1>Download {SITE.name}: the download manager for Windows 11 and 10</h1>
       <p class="lead">One small installer. Activate your license key and {SITE.name} starts splitting, resuming and checking every download.</p>
 
       <div class="dlcard">
@@ -76,6 +79,8 @@ const reqs = [
       </div>
     </div>
   </section>
+
+  <ResultsStrip />
 
   <!-- ======================= Browser extension ======================= -->
   <section id="extension" class="dl-sec">

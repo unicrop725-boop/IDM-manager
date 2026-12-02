@@ -1,0 +1,63 @@
+---
+import { PRODUCTS, PLATFORMS, PLATFORM_LIST, SIZES, SOLD } from "../lib/compare";
+import { SITE } from "../config";
+
+// Three small visual panels built from the same fact-checked data: which systems each runs on, how big the download is, and
+// how each is sold. Pure HTML/CSS; tooltips come from /js/charts.js (data-tip).
+const short: Record<string, string> = { bolt: SITE.name, idm: "IDM", fdm: "FDM", jd: "JDownloader", aria2: "aria2" };
+const MAXMB = 85;
+const os: Record<string, string> = { Windows: "W", macOS: "M", Linux: "L", Android: "A" };
+---
+<div class="cvis">
+  <section class="cpanel">
+    <h3>Where it runs</h3>
+    <p class="cpanel-sub">Systems each vendor states</p>
+    <div class="plat">
+      <div class="plat-key" aria-hidden="true">{PLATFORM_LIST.map((o) => <span><i>{os[o]}</i>{o}</span>)}</div>
+      {PRODUCTS.map((p) => (
+        <div class:list={["plat-row", p.id === "bolt" && "is-bolt"]}>
+          <b>{short[p.id]}</b>
+          {PLATFORM_LIST.map((o) => {
+            const on = PLATFORMS[p.id].includes(o);
+            return <span class:list={["plat-dot", on && "on"]} tabindex="0" data-tip={`${short[p.id]}|${o}: ${on ? "stated by the vendor" : "not stated"}`}><i aria-hidden="true">{on ? os[o] : ""}</i><span class="sr">{o}: {on ? "yes" : "not stated"}</span></span>;
+          })}
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="cpanel">
+    <h3>Download size</h3>
+    <p class="cpanel-sub">From each vendor's download page</p>
+    <div class="size">
+      {PRODUCTS.map((p) => {
+        const s = SIZES[p.id];
+        const lo = s.mb ? s.mb[0] : 0, hi = s.mb ? s.mb[1] : 0;
+        return (
+          <div class:list={["size-row", p.id === "bolt" && "is-bolt"]}>
+            <b>{short[p.id]}</b>
+            <div class="size-track" tabindex="0" data-tip={`${short[p.id]}|${s.mb ? (lo === hi ? `${lo} MB` : `${lo} to ${hi} MB`) : "Size not stated"}|${s.note}`}>
+              {s.mb && <i class="size-bar" style={`width:${(lo / MAXMB) * 100}%`}></i>}
+              {s.mb && hi > lo && <i class="size-bar more" style={`left:${(lo / MAXMB) * 100}%;width:${((hi - lo) / MAXMB) * 100}%`}></i>}
+            </div>
+            <span class="size-val">{s.mb ? (lo === hi ? `${lo} MB` : `${lo}–${hi} MB`) : "Not stated"}</span>
+          </div>
+        );
+      })}
+    </div>
+  </section>
+
+  <section class="cpanel">
+    <h3>How it is sold</h3>
+    <p class="cpanel-sub">No prices: they change</p>
+    <ul class="sold">
+      {PRODUCTS.map((p) => (
+        <li class:list={["sold-row", p.id === "bolt" && "is-bolt"]}>
+          <b>{short[p.id]}</b>
+          <span class:list={["sold-pill", SOLD[p.id].kind]}>{SOLD[p.id].kind === "free" ? "Free" : "Paid"}</span>
+          <small>{SOLD[p.id].label}</small>
+        </li>
+      ))}
+    </ul>
+  </section>
+</div>

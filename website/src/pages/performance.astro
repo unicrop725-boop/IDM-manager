@@ -1,0 +1,326 @@
+---
+import Base from "../layouts/Base.astro";
+import LineChart from "../components/LineChart.astro";
+import GroupedColumns from "../components/GroupedColumns.astro";
+import RatioChart from "../components/RatioChart.astro";
+import DotStrip from "../components/DotStrip.astro";
+import DonutChart from "../components/DonutChart.astro";
+import { SITE, buyHref } from "../config";
+import { MEASURED, SCENARIOS, RESOURCES, speedup, speedupLabel, withRange } from "../lib/perf";
+import { RUN_TIMES } from "../lib/traces";
+import { traceSeries, axis, bandsFor, finish, Y_TICKS } from "../lib/chartdata";
+
+const byId = (id: string) => SCENARIOS.find((s) => s.id === id)!;
+const silent = byId("C");
+const slow = byId("B");
+const outage = byId("G");
+const x = (s: (typeof SCENARIOS)[number]) => `${speedup(s).toFixed(1)}×`;
+
+// The four tests that were recorded second by second. Captions describe what the curves show.
+const traced = [
+  {
+    id: "C" as const, title: "C. A connection goes silent",
+    text: `One connection stops sending. The plain 8-part downloader's curve goes flat and it cannot finish until the stuck connection gives up, so it ends at ${finish("C", "fixed").toFixed(1)} s. ${SITE.name} notices after 3 seconds, reopens the connection and carries on, finishing at ${finish("C", "bolt").toFixed(1)} s.`,
+  },
+  {
+    id: "B" as const, title: "B. One slow connection",
+    text: `One part of the file is served at only 256 KiB/s. The plain 8-part downloader's last part crawls and the whole file waits for it (${finish("B", "fixed").toFixed(1)} s). ${SITE.name} hands that part's remaining work to idle connections and finishes at ${finish("B", "bolt").toFixed(1)} s.`,
+  },
+  {
+    id: "G" as const, title: "G. A 30-second outage",
+    text: `The internet disappears for 30 seconds (shaded). ${SITE.name} carries on as soon as it is back. The plain 8-part downloader retries with growing pauses, so in two of three runs it only resumed much later and needed about ${finish("G", "fixed").toFixed(0)} s.`,
+  },
+  {
+    id: "F" as const, title: "F. A 5-second outage",
+    text: `A short outage (shaded). Everything waits and then recovers at about the same speed. In this repeat the two finished within a fraction of a second of each other; in the first run ${SITE.name} was about a second slower. We show it because it is not a win.`,
+  },
+];
+
+const dotPanels = ["B", "C", "F", "G"].map((id) => ({ id, name: byId(id).name, runs: RUN_TIMES[id as "B" | "C" | "F" | "G"] }));
+
+const cpuSeries = [
+  { name: "CPU, % of one core", cls: "lc-bolt", points: RESOURCES.downloading.map((d) => [d.mbit, d.cpuOne] as [number, number]), note: "" },
+  { name: "CPU, % of all 4 cores", cls: "lc-fixed", points: RESOURCES.downloading.map((d) => [d.mbit, d.cpuAll] as [number, number]), note: "" },
+];
+const windowMb = RESOURCES.appWorkingSetMb - RESOURCES.engineIdleMb;
+
+const notMeasured = [
+  { t: "A head-to-head with IDM, FDM or JDownloader", d: "We could not drive them reliably and fairly from a script, so no speed or memory number for those products on this site is a measurement. “Plain 8-part downloader” is a simple test tool, not IDM. aria2 could be scripted, so it was measured; see the compare page." },
+  { t: "Turbo Mode (Wi-Fi plus a hotspot)", d: "The test PC has one network adapter, so the speed-up from two networks is not measured." },
+  { t: "A real slow, lossy or unstable internet line", d: "We used a local server that misbehaves in a repeatable way. That is reproducible, but it is not the same as a real line." },
+  { t: "Files of 5 GB and more", d: "The biggest real runs were 1 GiB (pause and resume) and 256 MiB (hard kill)." },
+  { t: "CPU used by the window while downloading", d: "The engine's CPU was measured on its own. Drawing the window during a download was not." },
+  { t: "A real power cut", d: "A killed process keeps the operating system's file buffers. A true loss of power was not tested." },
+];
+
+const jsonLd = [{ "@context": "https://schema.org", "@type": "WebPage", name: `${SITE.name} performance`, url: new URL("/performance/", Astro.site).href }];
+---
+<Base
+  title={`${SITE.name} performance, measured`}
+  description={`How fast and how light ${SITE.name} is, measured on a real Windows PC: progress over time against a plain downloader in bad-network tests, every individual run, memory, CPU, crash recovery, and what we have not measured.`}
+  current="performance"
+  buyBar
+  charts
+  jsonLd={jsonLd}
+>
+  <link slot="head" rel="stylesheet" href={"/css/home.css?v=" + Date.now()} />
+  <link slot="head" rel="stylesheet" href={"/css/guide.css?v=" + Date.now()} />
+
+  <section class="page-head" style="padding-bottom: 8px;">
+    <div class="wrap">
+      <span class="eyebrow">Performance</span>
+      <h1>Measured, not promised.</h1>
+      <p>Real tests on a real Windows PC. Every downloaded file was checked against its SHA-256. The weak spots are on this page too.</p>
+    </div>
+  </section>
+
+  <!-- ======================= Headline numbers ======================= -->
+  <section style="padding-top: 32px;">
+    <div class="wrap">
+      <div class="perf-stats">
+        <div class="pstat"><strong>{x(silent)}</strong><span>faster when a connection goes silent</span><small>{silent.bolt.toFixed(1)} s against {silent.fixed.toFixed(1)} s for a plain 8-part downloader</small></div>
+        <div class="pstat"><strong>{x(slow)}</strong><span>faster when one connection is slow</span><small>{slow.bolt.toFixed(1)} s against {slow.fixed.toFixed(1)} s</small></div>
+        <div class="pstat"><strong>{x(outage)}</strong><span>faster through a 30-second outage</span><small>{outage.bolt.toFixed(1)} s against {outage.fixed.toFixed(1)} s</small></div>
+        <div class="pstat"><strong>{RESOURCES.engineIdleMb} MB</strong><span>memory of the download engine</span><small>At most {RESOURCES.downloading[2].cpuOne}% of one CPU core at {RESOURCES.downloading[2].mbit} Mbit/s</small></div>
+      </div>
+      <p class="fine" style="margin-top:16px;">Comparison run {MEASURED.comparedOn}, repeated the same day to record the curves below. Memory and CPU figures from {MEASURED.resourcesOn}.</p>
+    </div>
+  </section>
+
+  <!-- ======================= Progress over time (line graphs) ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Progress over time</div>
+        <h2>Watch the download, second by second</h2>
+        <p>How much of the file had arrived at each moment. A steeper line is faster, and a flat stretch is a stall. Each line is the middle run of three. Hover or tap a chart for exact values, click a name in the key to hide a line, or press Replay to watch the race again.</p>
+      </div>
+      <div class="chart-stack" data-tabs>
+        {traced.map((t) => {
+          const a = axis(t.id);
+          return (
+            <div class="chart-block" data-tab={t.title.slice(3)}>
+              <h3>{t.title}</h3>
+              <p>{t.text}</p>
+              <LineChart
+                title={`${t.title}: progress over time`}
+                desc={`Share of the file received against seconds. BoltGrab finished at ${finish(t.id, "bolt").toFixed(1)} seconds, the plain 8-part downloader at ${finish(t.id, "fixed").toFixed(1)} seconds and a single connection at ${finish(t.id, "single").toFixed(1)} seconds.`}
+                series={traceSeries(t.id)}
+                xMax={a.xMax}
+                xTicks={a.xTicks}
+                yTicks={Y_TICKS}
+                xLabel="Seconds since the download started"
+                yLabel="File received"
+                bands={bandsFor(t.id)}
+              />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Time to finish (columns, ratio, table) ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Time to finish</div>
+        <h2>All seven tests</h2>
+        <p>The same file, the same server, three ways to download it. Each time is the median of three runs.</p>
+      </div>
+      <GroupedColumns />
+
+      <h3 class="perf-sub">How much faster than a plain 8-part downloader</h3>
+      <RatioChart />
+
+      <div class="perf-table-wrap">
+        <table class="perf-table">
+          <thead><tr><th>Test</th><th>One connection</th><th>Plain 8-part</th><th>{SITE.name}</th><th>{SITE.name} vs plain 8-part</th></tr></thead>
+          <tbody>
+            {SCENARIOS.map((s) => (
+              <tr>
+                <th scope="row">{s.id}. {s.name}<small>{s.what}</small></th>
+                <td>{withRange(s.single, s.range.single)}</td>
+                <td>{withRange(s.fixed, s.range.fixed)}</td>
+                <td class="win-cell">{withRange(s.bolt, s.range.bolt)}</td>
+                <td>{speedupLabel(s)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p class="fine" style="margin-top:14px;">Each cell shows the median, with the fastest and slowest of the 3 runs in brackets.</p>
+      {SCENARIOS.filter((s) => s.note).map((s) => <p class="fine" style="margin-top:8px;"><b>Test {s.id}:</b> {s.note}</p>)}
+
+      <div class="grid g2" style="margin-top:22px;">
+        <article class="card">
+          <h3>What this shows</h3>
+          <p>When one connection is slow or dead (tests B and C), {SITE.name} finishes several times sooner, because idle connections take over the stuck connection's work. After a long outage (G) it finishes about 1.8 times sooner and, unlike the others, took almost the same time in every run.</p>
+        </article>
+        <article class="card">
+          <h3>What it does not show</h3>
+          <p>On a healthy link (A), a flaky one (E) or a short outage (F) it is about the same as a plain 8-part downloader, and in the first run of the 5-second outage it was slightly slower. The gain is in bad conditions, which is when downloads usually fail. Against aria2, a mature open-source downloader, the picture is mixed: it was faster on a healthy link and, once tuned, through both outages, and {SITE.name} was about 2.6 times faster only when a connection went silent. See the <a href="/compare/#aria2">comparison with aria2</a>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Every run (dot plots) ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Every run</div>
+        <h2>How steady is each method?</h2>
+        <p>One dot per run, three runs per method. The short bar marks the middle run. A tight cluster means it takes about the same time every time.</p>
+      </div>
+      <DotStrip panels={dotPanels} />
+      <p class="fine" style="margin-top:14px;">In the 30-second outage the plain 8-part downloader ranged from {RUN_TIMES.G.fixed[0].toFixed(0)} to {RUN_TIMES.G.fixed[2].toFixed(0)} s and a single connection from {RUN_TIMES.G.single[0].toFixed(0)} to {RUN_TIMES.G.single[2].toFixed(0)} s, depending on when each retry fell. {RUN_TIMES.G.bolt[2] - RUN_TIMES.G.bolt[0] < 0.3 ? `${SITE.name} took about ${RUN_TIMES.G.bolt[1].toFixed(1)} s every time.` : `${SITE.name} stayed between ${RUN_TIMES.G.bolt[0].toFixed(1)} and ${RUN_TIMES.G.bolt[2].toFixed(1)} s.`}</p>
+    </div>
+  </section>
+
+  <!-- ======================= Crash and resume ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Survives trouble</div>
+        <h2>Killed, cut off, and run 50 at once</h2>
+        <p>Run on {MEASURED.resourcesOn}.</p>
+      </div>
+      <div class="grid g3">
+        <article class="card">
+          <h3>Hard kill, then resume</h3>
+          <p>A 256 MiB download was killed at 41.6%. A fresh process resumed from the last saved record and finished. The file's SHA-256 matched the server's.</p>
+        </article>
+        <article class="card">
+          <h3>30 seconds without internet</h3>
+          <p>The download resumed 0.32 seconds after the connection came back. A separate 1 GiB test (paused at 40.5%, closed, reopened, resumed) also matched its checksum.</p>
+        </article>
+        <article class="card">
+          <h3>50 downloads at once</h3>
+          <p>Fifty downloads added together all completed byte-exact with distinct file names and no leftover temporary files. The server saw 200 simultaneous connections.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Light on your PC (donut, line, table) ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Light on your PC</div>
+        <h2>Memory and CPU</h2>
+        <p>Measured on {MEASURED.resourcesOn} on the real app, sampled once a second for 30 to 40 seconds after a 25-second settle.</p>
+      </div>
+      <div class="grid g2" style="align-items: stretch;">
+        <div>
+          <DonutChart
+            title="Where the app's memory goes"
+            desc={`The whole app uses about ${RESOURCES.appWorkingSetMb} megabytes as Task Manager shows it: ${RESOURCES.engineIdleMb} megabytes for the download engine and about ${windowMb} megabytes for the window, which Microsoft Edge WebView2 draws.`}
+            centerValue={`${RESOURCES.appWorkingSetMb} MB`}
+            centerLabel="whole app, idle"
+            parts={[
+              { label: "Download engine", value: RESOURCES.engineIdleMb, cls: "dn-a", note: "the part that downloads" },
+              { label: "Window (Edge WebView2)", value: windowMb, cls: "dn-b", note: "about, six helper processes" },
+            ]}
+          />
+          <p class="fine" style="margin-top:12px;">Idle, 1 download in the list. “Private” memory, which excludes pages shared with other programs, is {RESOURCES.appPrivateMb} MB. The window's share is the whole-app figure minus the engine's.</p>
+        </div>
+        <div>
+          <LineChart
+            title="CPU use while downloading"
+            desc={`CPU used by the download engine at 69, 113 and 219 megabits per second: ${RESOURCES.downloading.map((d) => `${d.cpuOne} percent of one core at ${d.mbit}`).join(", ")}.`}
+            series={cpuSeries}
+            xMax={240}
+            yMax={4}
+            xTicks={[0, 50, 100, 150, 200]}
+            yTicks={[0, 1, 2, 3, 4]}
+            xLabel="Download speed (Mbit/s)"
+            yLabel="CPU"
+            markers
+            snap
+            xUnit=" Mbit/s"
+            xDec={0}
+            yDec={2}
+            w={560}
+            h={330}
+          />
+          <p class="fine" style="margin-top:12px;">Engine measured in its own process against the local test server. It leaves out the cost of drawing the window during a download, which we did not measure.</p>
+        </div>
+      </div>
+
+      <div class="perf-table-wrap">
+        <table class="perf-table">
+          <thead><tr><th>When</th><th>Download engine alone</th><th>Whole app, as Task Manager shows it</th><th>CPU (of all 4 cores)</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Idle, 1 download in the list</th><td>{RESOURCES.engineIdleMb} MB</td><td>{RESOURCES.appWorkingSetMb} MB ({RESOURCES.appPrivateMb} MB private)</td><td>{RESOURCES.idleCpuPct}%</td></tr>
+            <tr><th scope="row">Idle, 10,001 downloads in the list</th><td>{RESOURCES.engineWith10kMb} MB</td><td>367 MB (167 MB private)</td><td>1.7%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="fine" style="margin-top:14px;">The whole-app figure is much larger than the engine because the window is drawn by Microsoft Edge WebView2, which runs in six helper processes. We show both so you can see where the memory goes.</p>
+
+      <div class="grid g3" style="margin-top:22px;">
+        <div class="pstat"><strong>{SITE.fileSize || "Small"}</strong><span>installer</span><small>One file for Windows 10 and 11</small></div>
+        <div class="pstat"><strong>{RESOURCES.list10k.firstRowMs} ms</strong><span>to show 10,000 downloads</span><small>Scrolling to the end took {RESOURCES.list10k.scrollMs} ms, sorting {RESOURCES.list10k.sortMs} ms</small></div>
+        <div class="pstat"><strong>{RESOURCES.list10k.searchMs} ms</strong><span>to search 10,000 downloads</span><small>Includes typing time. Interface test, no stalls over 100 ms</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Check it yourself ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Check it yourself</div>
+        <h2>See it on your own PC</h2>
+      </div>
+      <div class="guide">
+        <div class="gstep"><h2>Open Task Manager</h2><p>Press <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Esc</kbd>.</p></div>
+        <div class="gstep"><h2>Find {SITE.name}</h2><p>On the Processes tab, look for {SITE.name} under Apps and expand it. Its window runs in Microsoft Edge WebView2 helper processes, listed under it.</p></div>
+        <div class="gstep"><h2>Read the columns</h2><p>CPU shows how busy it is, and Memory shows how much it holds. Start a download and watch them.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= How we measured ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Method</div>
+        <h2>How we measured</h2>
+      </div>
+      <div class="prose">
+        <h3>The PC</h3>
+        <p>{MEASURED.machine}. {SITE.name}'s engine built as a {MEASURED.build}. The PC was in normal use (browsers, an editor, Windows Defender); timing tests were repeated on a quiet machine where a result looked sensitive to load.</p>
+        <h3>The tests</h3>
+        <p>A local test server misbehaves in a repeatable way: per-connection speed caps, one slow connection, a connection that goes silent, a server that only tolerates a few connections, a link that drops connections, and a full internet outage starting when 25% has downloaded. Each test and download method was run 3 times and the table shows the median. Time is measured until the last byte arrives, and every file was verified against its expected SHA-256.</p>
+        <h3>The curves</h3>
+        <p>The progress lines come from a repeat of tests B, C, F and G in which the test tool noted how many bytes had arrived about ten times a second. Each line is the middle run of three, simplified to its corner points. Because it is a separate run, its times can differ from the table by a fraction of a second, and by more where runs vary a lot (the 30-second outage).</p>
+        <h3>The comparison</h3>
+        <p>“One connection” is a single plain connection. “Plain 8-part downloader” uses 8 connections cut into 8 fixed segments with ordinary retry, so it has no work-sharing, stall detection or network supervision. It is a simple test tool and not any particular product.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= Not measured ======================= -->
+  <section style="padding-top: 24px;">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="eyebrow">Being honest</div>
+        <h2>What we have not measured</h2>
+        <p>These are open questions, so we do not put a number on them.</p>
+      </div>
+      <div class="fitems">
+        {notMeasured.map((n) => (
+          <div class="fitem"><h3>{n.t}</h3><p>{n.d}</p></div>
+        ))}
+      </div>
+      <div class="cta-row" style="justify-content:flex-start; margin-top: 30px;">
+        <a class="btn btn-primary" href={buyHref()}>Get {SITE.name} Pro · ${SITE.priceUsd}</a>
+        <a class="btn btn-ghost" href="/#demo">Try the live demo</a>
+        <a class="btn btn-ghost" href="/compare/">Compare with IDM, FDM and others</a>
+        <a class="btn btn-ghost" href="/features/">All features</a>
+      </div>
+    </div>
+  </section>
+</Base>

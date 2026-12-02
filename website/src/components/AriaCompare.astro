@@ -1,0 +1,56 @@
+---
+import { SCENARIOS } from "../lib/perf";
+import { EXT_ROWS, summarise, verdict, ARIA2_VERSION } from "../lib/extbench";
+import { SITE } from "../config";
+
+// BoltGrab against aria2, measured. One card per test, three bars (BoltGrab, aria2 out of the box, aria2 tuned), scaled within the
+// card. A run where aria2 gave up is drawn as a red stub, never hidden. Pure HTML/CSS; hover or focus a bar for details.
+const rows = EXT_ROWS.map((e) => {
+  const sc = SCENARIOS.find((s) => s.id === e.id)!;
+  const a = summarise(e.aria2);
+  const t = summarise(e.tuned);
+  const best = Math.min(...[a.median, t.median].filter((x): x is number => x !== null));
+  const max = Math.max(sc.bolt, a.median ?? 0, t.median ?? 0);
+  return { id: e.id, name: sc.name, what: sc.what, bolt: sc.bolt, a, t, best, max, v: verdict(sc.bolt, best) };
+});
+const fmt = (n: number) => (n < 10 ? n.toFixed(1) : n.toFixed(0));
+const pct = (n: number, max: number) => Math.max(2.5, (n / max) * 100).toFixed(1);
+---
+<div class="ar">
+  <div class="ar-legend" aria-hidden="true">
+    <span><i class="ar-sw b-bolt"></i>{SITE.name}</span>
+    <span><i class="ar-sw ar-a"></i>aria2 {ARIA2_VERSION}, 8 connections</span>
+    <span><i class="ar-sw ar-t"></i>aria2, 8 connections, tuned</span>
+  </div>
+  <div class="ar-grid">
+    {rows.map((r) => (
+      <article class="ar-card">
+        <header>
+          <h3>{r.id}. {r.name}</h3>
+          <span class:list={["ar-verdict", r.v.kind]}>{r.v.text}</span>
+        </header>
+        <p class="ar-what">{r.what}</p>
+
+        <div class="ar-line" tabindex="0" data-tip={`${SITE.name}|${r.bolt.toFixed(1)} s (median of 3 runs)`}>
+          <b>{SITE.name}</b>
+          <span class="ar-track"><i class="ar-bar b-bolt" style={`width:${pct(r.bolt, r.max)}%`}></i></span>
+          <em>{r.bolt.toFixed(1)} s</em>
+        </div>
+
+        <div class="ar-line" tabindex="0" data-tip={`aria2, 8 connections, out of the box|${r.a.failed === r.a.total ? `Gave up in ${r.a.failed} of ${r.a.total} runs, after about ${r.a.failSecs!.toFixed(1)} s` : `${r.a.median!.toFixed(1)} s (median of ${r.a.total} runs)`}`}>
+          <b>aria2</b>
+          <span class="ar-track">
+            {r.a.median !== null ? <i class="ar-bar ar-a" style={`width:${pct(r.a.median, r.max)}%`}></i> : <i class="ar-bar ar-fail" style="width:7%"></i>}
+          </span>
+          <em class:list={[r.a.failed > 0 && "bad"]}>{r.a.median !== null ? `${r.a.median.toFixed(1)} s` : "gave up"}{r.a.failed > 0 && r.a.median === null ? ` after ${r.a.failSecs!.toFixed(1)} s` : ""}</em>
+        </div>
+
+        <div class="ar-line" tabindex="0" data-tip={`aria2, 8 connections, tuned|${r.t.median!.toFixed(1)} s (median of ${r.t.total} runs, fastest ${r.t.min!.toFixed(1)}, slowest ${r.t.max!.toFixed(1)})`}>
+          <b>aria2 tuned</b>
+          <span class="ar-track"><i class="ar-bar ar-t" style={`width:${pct(r.t.median!, r.max)}%`}></i></span>
+          <em>{r.t.median!.toFixed(1)} s</em>
+        </div>
+      </article>
+    ))}
+  </div>
+</div>

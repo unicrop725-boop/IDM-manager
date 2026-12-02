@@ -1,0 +1,55 @@
+---
+import { SCENARIOS, speedupLabel } from "../lib/perf";
+
+// "Time to finish" as grouped columns, one group per test. Log scale because the tests range from 2 s to over a minute.
+// Pure SVG, drawn at build time.
+const W = 820, H = 380, L = 56, R = 16, T = 18, B = 74;
+const pw = W - L - R, ph = H - T - B;
+const LO = 1, HI = 100;
+const sy = (v: number) => T + ph - ((Math.log10(Math.min(HI, Math.max(LO, v))) - Math.log10(LO)) / (Math.log10(HI) - Math.log10(LO))) * ph;
+const ticks = [1, 2, 5, 10, 20, 50, 100];
+const groupW = pw / SCENARIOS.length;
+const barW = Math.min(26, (groupW - 18) / 3);
+const series = [
+  { key: "single", cls: "gc-single", label: "One connection" },
+  { key: "fixed", cls: "gc-fixed", label: "Plain 8-part downloader" },
+  { key: "bolt", cls: "gc-bolt", label: "BoltGrab" },
+] as const;
+---
+<figure class="lc-fig">
+  <ul class="lc-legend">
+    {series.map((s) => <li><i class={`lc-swatch ${s.cls}`}></i><b>{s.label}</b></li>)}
+  </ul>
+  <svg class="lc-svg" viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="gc-t gc-d">
+    <title id="gc-t">Time to finish each download in seven bad-network tests</title>
+    <desc id="gc-d">{SCENARIOS.map((s) => `${s.id}, ${s.name}: one connection ${s.single} seconds, plain 8-part downloader ${s.fixed} seconds, BoltGrab ${s.bolt} seconds`).join(". ")}.</desc>
+    {ticks.map((v) => (
+      <g>
+        <line class="lc-grid" x1={L} x2={W - R} y1={sy(v)} y2={sy(v)}></line>
+        <text class="lc-tick" x={L - 10} y={sy(v) + 4} text-anchor="end">{v} s</text>
+      </g>
+    ))}
+    <line class="lc-axis" x1={L} x2={W - R} y1={T + ph} y2={T + ph}></line>
+    {SCENARIOS.map((s, gi) => {
+      const gx = L + gi * groupW + groupW / 2;
+      return (
+        <g>
+          {series.map((b, bi) => {
+            const v = s[b.key];
+            const x = gx + (bi - 1) * (barW + 3) - barW / 2;
+            const y = sy(v);
+            return (
+              <g>
+                <rect class={`gc-bar ${b.cls}`} x={x} y={y} width={barW} height={T + ph - y} rx="3" tabindex="0" data-tip={`${s.id}. ${s.name}|${b.label}: ${v.toFixed(1)} s${b.key === "bolt" ? `|Against the plain 8-part downloader: ${speedupLabel(s)}` : ""}`}></rect>
+                <text class={`gc-val${b.key === "bolt" ? " strong" : ""}`} x={x + barW / 2} y={y - 5} text-anchor="middle">{v.toFixed(v < 10 ? 1 : 0)}</text>
+              </g>
+            );
+          })}
+          <text class="gc-name" x={gx} y={T + ph + 20} text-anchor="middle">{s.id}</text>
+          <text class="gc-sub" x={gx} y={T + ph + 36} text-anchor="middle">{s.name.length > 16 ? s.name.slice(0, 15) + "…" : s.name}</text>
+        </g>
+      );
+    })}
+    <text class="lc-axis-label" x={L + pw / 2} y={H - 6} text-anchor="middle">Seconds to finish, log scale (lower is better)</text>
+  </svg>
+</figure>

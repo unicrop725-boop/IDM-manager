@@ -1,0 +1,51 @@
+---
+// A donut chart: "where the app's memory goes". Pure SVG (stroked circles), drawn at build time, no script.
+interface Part {
+  label: string;
+  value: number;
+  /** Colour class: dn-a (lime), dn-b (grey). */
+  cls: string;
+  note?: string;
+}
+interface Props {
+  title: string;
+  desc: string;
+  parts: Part[];
+  centerValue: string;
+  centerLabel: string;
+  unit?: string;
+}
+const { title, desc, parts, centerValue, centerLabel, unit = "MB" } = Astro.props;
+
+const R = 70, C = 2 * Math.PI * R, GAP = 3;
+const total = parts.reduce((a, p) => a + p.value, 0);
+let acc = 0;
+const arcs = parts.map((p) => {
+  const len = Math.max(0, (p.value / total) * C - GAP);
+  const a = { ...p, len, offset: -acc };
+  acc += (p.value / total) * C;
+  return a;
+});
+---
+<figure class="dn-fig">
+  <svg class="dn-svg" viewBox="0 0 200 200" role="img" aria-label={`${title}. ${desc}`}>
+    <title>{title}</title>
+    <desc>{desc}</desc>
+    <circle class="dn-track" cx="100" cy="100" r={R} fill="none" stroke-width="26"></circle>
+    <g transform="rotate(-90 100 100)">
+      {arcs.map((a) => (
+        <circle class={`dn-arc ${a.cls}`} cx="100" cy="100" r={R} fill="none" stroke-width="26" stroke-linecap="butt" stroke-dasharray={`${a.len.toFixed(2)} ${(C - a.len).toFixed(2)}`} stroke-dashoffset={a.offset.toFixed(2)} tabindex="0" data-tip={`${a.label}|${a.value} ${unit} · ${Math.round((a.value / total) * 100)}% of the whole app${a.note ? `|${a.note}` : ""}`}></circle>
+      ))}
+    </g>
+    <text class="dn-center" x="100" y="102" text-anchor="middle">{centerValue}</text>
+    <text class="dn-center-sub" x="100" y="122" text-anchor="middle">{centerLabel}</text>
+  </svg>
+  <ul class="dn-legend">
+    {parts.map((p) => (
+      <li>
+        <i class={`dn-swatch ${p.cls}`}></i>
+        <div><b>{p.label}</b><span>{p.value} {unit}{p.note ? ` · ${p.note}` : ""}</span></div>
+      </li>
+    ))}
+  </ul>
+</figure>

@@ -19,7 +19,14 @@ const minimize = () => run("minimize", (w) => w.minimize());
 const toggleMaximize = () => run("toggleMaximize", (w) => w.toggleMaximize());
 const close = () => run("close", (w) => w.close());
 
-export const TitleBar: React.FC = () => {
+interface TitleBarProps {
+  /** True once a license key has been confirmed on this PC. Shows the "Active" pill. */
+  licensed?: boolean;
+  /** Opens the license dialog (the pill is a button). */
+  onOpenLicense?: () => void;
+}
+
+export const TitleBar: React.FC<TitleBarProps> = ({ licensed = false, onOpenLicense }) => {
   return (
     <div
       data-tauri-drag-region
@@ -45,6 +52,18 @@ export const TitleBar: React.FC = () => {
         <span className="text-[13px] text-[var(--text-primary)]">
           BoltGrab <span className="text-[var(--text-secondary)]">1.0</span>
         </span>
+        {licensed && (
+          <button
+            type="button"
+            onClick={onOpenLicense}
+            title="License active on this PC. Click for details."
+            data-tauri-drag-region="false"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-500 transition hover:bg-emerald-500/20"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
+            License active
+          </button>
+        )}
       </div>
 
       {/* Middle Draggable Area */}

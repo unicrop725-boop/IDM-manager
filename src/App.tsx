@@ -994,7 +994,7 @@ export default function App() {
     <div
       onDragOver={(e) => e.preventDefault()}
       onDrop={handleWindowDrop}
-      className="flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] font-sans antialiased select-none relative isolate"
+      className="app-shell flex flex-col h-screen w-screen overflow-hidden bg-[var(--bg-app)] text-[var(--text-primary)] font-sans antialiased select-none relative isolate"
     >
       {/* Animated flow-field background (shows through the download list) */}
       <BackgroundLayer kind={settings?.background ?? "flow"} />
@@ -1006,7 +1006,7 @@ export default function App() {
       )}
 
       {/* 1. Custom Frameless Title Bar */}
-      <TitleBar />
+      <TitleBar licensed={Boolean(licenseStatus?.isLicensed)} onOpenLicense={() => setIsLicenseModalOpen(true)} />
 
       {/* 2. Menu Bar with Dropdowns and Live Search */}
       <MenuBar

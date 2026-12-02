@@ -1260,3 +1260,25 @@ button:disabled.bg-sky-500 {
 @media (prefers-reduced-motion: reduce) {
   .space-alert, .space-alert-icon::after { animation: none; }
 }
+
+/* ===== Rounded desktop window =====
+   The Tauri window is transparent; .app-shell (the app's root) is clipped to a rounded rectangle, which also clips the
+   fixed-position overlays (activation screen, dialogs). Square again when maximized or full screen. Desktop app only. */
+:root { --shell-edge: rgba(255, 255, 255, 0.12); --shell-radius: 12px; }
+:root.light { --shell-edge: rgba(0, 0, 0, 0.16); }
+html.app-rounded, html.app-rounded body { background: transparent; }
+.app-rounded .app-shell {
+  border-radius: var(--shell-radius);
+  clip-path: inset(0 round var(--shell-radius));
+}
+.app-rounded .app-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  border-radius: var(--shell-radius);
+  border: 1px solid var(--shell-edge);
+  pointer-events: none;
+  z-index: 2000;
+}
+.app-rounded.is-maxed .app-shell { border-radius: 0; clip-path: none; }
+.app-rounded.is-maxed .app-shell::after { display: none; }

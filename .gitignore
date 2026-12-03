@@ -26,3 +26,7 @@ website/.env
 
 # Licence signing key: NEVER commit
 server/license_private_key.txt
+
+# Cloudflare local state and secrets
+.wrangler/
+.dev.vars

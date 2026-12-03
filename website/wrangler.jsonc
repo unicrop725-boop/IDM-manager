@@ -1,0 +1,16 @@
+{
+  // Cloudflare Pages project "boltgrab-site" (boltgrab.online). Deploy: npm run build, then
+  //   npx wrangler pages deploy dist --project-name boltgrab-site --branch main
+  // Secrets (not stored here): npx wrangler pages secret put ADMIN_PASSWORD --project-name boltgrab-site, and SESSION_SECRET.
+  "name": "boltgrab-site",
+  "compatibility_date": "2025-09-01",
+  "pages_build_output_dir": "./dist",
+  "kv_namespaces": [
+    // The "hide the site" switch and wrong-password counters (functions/).
+    { "binding": "STATE", "id": "2fca8983d0ea434d8522989bfe0eece8" }
+  ],
+  "d1_databases": [
+    // Visit counting for the admin dashboard (schema/stats.sql).
+    { "binding": "STATS", "database_name": "boltgrab-stats", "database_id": "6582344a-e5dd-4f84-b62a-6c8e50a9c5fc" }
+  ]
+}

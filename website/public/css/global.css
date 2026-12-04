@@ -503,3 +503,26 @@ a.tag:hover { background: var(--grad); color: var(--on-brand); }
   .bgrid { grid-template-columns: 1fr; }
   .article-body { font-size: 17px; }
 }
+
+/* ---------- page loader (shown only if a page is still loading after ~0.7 s; see public/js/loader.js) ---------- */
+.page-loader {
+  display: none; position: fixed; inset: 0; z-index: 9999;
+  align-items: center; justify-content: center;
+  background: var(--bg);
+}
+html.is-loading .page-loader { display: flex; animation: page-loader-in .25s .7s both; }
+html.is-loaded .page-loader { display: flex; animation: page-loader-out .3s both; pointer-events: none; }
+.page-loader__box { position: relative; width: 84px; height: 84px; display: flex; align-items: center; justify-content: center; }
+.page-loader__logo { width: 44px; height: 44px; border-radius: 10px; display: block; }
+.page-loader__ring {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 3px solid var(--line-strong); border-top-color: var(--green-brand);
+  animation: page-loader-spin .9s linear infinite;
+}
+@keyframes page-loader-in { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+@keyframes page-loader-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes page-loader-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .page-loader__ring { animation: page-loader-pulse 1.6s ease-in-out infinite; border-top-color: var(--line-strong); }
+  @keyframes page-loader-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+}

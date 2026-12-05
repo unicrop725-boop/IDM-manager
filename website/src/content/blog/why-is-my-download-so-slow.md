@@ -24,7 +24,7 @@ Run a speed test on the same device. If the result matches what you pay for, you
 
 ## 2. Try a different file from a different site
 
-If other sites download at full speed, the original server is the limit. Many servers cap the speed of each connection, or slow down free users. You cannot fix a slow server, but you can sometimes work around a per-connection cap (see check 8).
+If other sites download at full speed, the original server is the limit. Many servers cap the speed of each connection, or slow down free users. You cannot fix a slow server, but you can sometimes work around a per-connection cap (see check 8). Be careful, though: some servers refuse extra connections, which can cause [429 Too Many Requests errors](/blog/download-error-429-too-many-requests-more-connections/).
 
 ## 3. Check what else is using the network
 

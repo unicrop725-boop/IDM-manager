@@ -65,7 +65,7 @@ A download manager touches every file you download. Prefer one with clear inform
 | JDownloader 2 | Free, open source |
 | aria2 | Free to download |
 
-A free tool is usually the right place to start. If you download large files often, or keep losing downloads to bad connections, a paid manager with a trial or a one-time license may save more time than it costs.
+If your IDM trial has just ended, our guide to [what to do when the IDM trial period is over](/blog/idm-trial-expired-what-to-do/) lists the safe ways forward. A free tool is usually the right place to start. If you download large files often, or keep losing downloads to bad connections, a paid manager with a trial or a one-time license may save more time than it costs.
 
 ## Where BoltGrab is not the right choice
 

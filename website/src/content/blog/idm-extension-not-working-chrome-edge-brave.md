@@ -32,7 +32,7 @@ In IDM, open its options and check that browser integration is switched on for t
 
 ## IDM not working on YouTube or other video pages
 
-If downloads from normal links work but the video button is missing on YouTube or another video site, go through the same checks: extension on, allowed on all sites, browser and IDM updated. Video sites change their players often, so a button can stop appearing until IDM publishes an update. If checks 1 to 5 do not help, IDM's support is the place to ask.
+If downloads from normal links work but the video button is missing on YouTube or another video site, go through the same checks: extension on, allowed on all sites, browser and IDM updated. Video sites change their players often, so a button can stop appearing until IDM publishes an update. If checks 1 to 5 do not help, IDM's support is the place to ask. If IDM stopped catching downloads because its trial ended, read [what to do when the IDM trial period is over](/blog/idm-trial-expired-what-to-do/).
 
 ## 4. Remove and reinstall the extension
 

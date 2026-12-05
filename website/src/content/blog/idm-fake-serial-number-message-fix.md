@@ -16,7 +16,7 @@ faq:
 
 You open a download and Internet Download Manager shows: *"Internet Download Manager has been registered with a fake serial number or the serial number has been blocked."* Then it closes, and your browser downloads stop being caught.
 
-This post explains what that message means, what to avoid, and the options you have. It does not tell you how to get around licensing.
+This post explains what that message means, what to avoid, and the options you have. It does not tell you how to get around licensing. If your problem is instead that the 30-day trial has ended, see [what to do when the IDM trial period is over](/blog/idm-trial-expired-what-to-do/).
 
 ## What the message means
 

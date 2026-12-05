@@ -64,6 +64,8 @@ const pageTitle = fullTitle || title.length > 48 ? title : `${title} | ${SITE.na
     <title>{pageTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
+    {/* Google Search Console ownership check. Keep it, or Search Console loses access to this site's data. */}
+    {Astro.url.pathname === "/" && <meta name="google-site-verification" content="AQ_-I5Qekg1M34ZoPDKguUDTilEDlB4Qgy4z_JXh8sE" />}
     {noindex ? <meta name="robots" content="noindex, follow" /> : <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />}
     <meta name="theme-color" content="#f4f4f2" />
 

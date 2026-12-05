@@ -4,6 +4,7 @@ import { render } from "astro:content";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
 import TagList from "../../components/TagList.astro";
+import Comments from "../../components/Comments.astro";
 import { SITE, buyHref } from "../../config";
 import { formatDate, getPosts, readingMinutes, relatedPosts } from "../../lib/blog";
 
@@ -136,6 +137,8 @@ if (faq.length > 0) {
             ))}
           </section>
         )}
+
+        <Comments page={`blog/${post.id}`} title="Comments" intro="Did this help? Tell other readers what worked for you, or what was missing." />
 
         <aside class="cta-box">
           <h2>Downloads that don't give up</h2>

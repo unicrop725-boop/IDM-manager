@@ -1,0 +1,48 @@
+---
+// Comment and review box. Readers write; an admin approves in /admin/ before anything is shown (functions/api/comments.js).
+// `page` is "home" or "blog/<slug>". The list loads in the browser from /api/comments, so a page never waits on it.
+interface Props {
+  page: string;
+  title: string;
+  intro: string;
+  button?: string;
+}
+const { page, title, intro, button = "Send for review" } = Astro.props;
+const key = page.replace(/[^a-z0-9]+/g, "-");
+---
+<section class="cm" data-page={page} aria-labelledby={`cm-h-${key}`}>
+  <h2 id={`cm-h-${key}`}>{title}</h2>
+  <p class="cm-intro">{intro}</p>
+  <p class="cm-summary" hidden></p>
+  <ol class="cm-list" aria-live="polite"></ol>
+
+  <form class="cm-form" novalidate>
+    <h3>Write a comment</h3>
+    <div class="cm-grid">
+      <label>Your name <span class="cm-opt">(optional)</span>
+        <input type="text" name="name" maxlength="40" autocomplete="nickname" />
+      </label>
+      <label>Rating <span class="cm-opt">(optional)</span>
+        <select name="rating">
+          <option value="">No rating</option>
+          <option value="5">5 – Excellent</option>
+          <option value="4">4 – Good</option>
+          <option value="3">3 – Okay</option>
+          <option value="2">2 – Poor</option>
+          <option value="1">1 – Bad</option>
+        </select>
+      </label>
+    </div>
+    <label>Your comment
+      <textarea name="text" rows="4" maxlength="1000" required placeholder="What helped, what was missing, what would you add?"></textarea>
+    </label>
+    <div class="cm-trap" aria-hidden="true"><label>Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off" /></label></div>
+    <div class="cm-actions">
+      <button type="submit" class="btn btn-primary btn-sm">{button}</button>
+      <p class="cm-note">Comments are checked before they appear. Please leave out links. We keep only your name and comment; see the <a href="/privacy/">privacy page</a>.</p>
+    </div>
+    <p class="cm-status" role="status" aria-live="polite"></p>
+  </form>
+  <noscript><p class="cm-note">Comments need JavaScript to be switched on.</p></noscript>
+</section>
+<script is:inline src="/js/comments.js" defer></script>

@@ -526,3 +526,31 @@ html.is-loaded .page-loader { display: flex; animation: page-loader-out .3s both
   .page-loader__ring { animation: page-loader-pulse 1.6s ease-in-out infinite; border-top-color: var(--line-strong); }
   @keyframes page-loader-pulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 }
+
+/* ===== Comments and reviews (src/components/Comments.astro, public/js/comments.js) ===== */
+.cm { margin-top: 56px; max-width: none; }
+.cm h2 { font-size: 26px; margin-bottom: 6px; }
+.cm-intro { color: var(--muted); margin-bottom: 18px; }
+.cm-summary { font-size: 14.5px; color: var(--muted); margin-bottom: 12px; }
+.cm-list { list-style: none; margin: 0 0 28px; padding: 0; display: grid; gap: 12px; }
+.cm-item { background: var(--card); border: 1px solid var(--line); padding: 16px 18px; }
+.cm-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.cm-stars { color: #B58A2C; letter-spacing: 1px; }
+.cm-date { margin-left: auto; font-size: 13.5px; color: var(--faint); }
+.cm-text { margin-top: 6px; font-size: 16.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.cm-form { background: var(--card); border: 1px solid var(--line); padding: 20px; display: grid; gap: 14px; }
+.cm-form h3 { font-size: 19px; }
+.cm-form label { display: grid; gap: 6px; font-size: 15px; font-weight: 500; }
+.cm-opt { font-weight: 400; color: var(--faint); }
+.cm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.cm-form input[type="text"], .cm-form select, .cm-form textarea { width: 100%; font: inherit; font-size: 16px; color: var(--text); background: var(--bg); border: 1px solid var(--line-strong); padding: 10px 12px; border-radius: 0; }
+.cm-form textarea { resize: vertical; min-height: 110px; }
+.cm-form input:focus-visible, .cm-form select:focus-visible, .cm-form textarea:focus-visible { outline: 2px solid var(--lime-ink); outline-offset: 1px; }
+.cm-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.cm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 18px; }
+.cm-note { font-size: 13.5px; color: var(--faint); line-height: 1.45; flex: 1 1 260px; }
+.cm-note a { color: var(--lime-ink); }
+.cm-status { min-height: 1.3em; font-size: 15px; margin: 0; }
+.cm-status.is-ok { color: var(--lime-ink); }
+.cm-status.is-bad { color: #B3261E; }
+@media (max-width: 560px) { .cm-grid { grid-template-columns: 1fr; } .cm-date { margin-left: 0; } }

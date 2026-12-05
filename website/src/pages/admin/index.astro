@@ -15,6 +15,7 @@ import { SITE } from "../../config";
 
     <nav class="sa-tabs" aria-label="Admin sections">
       <button type="button" class="is-active" data-tab="overview">Dashboard</button>
+      <button type="button" data-tab="comments">Comments<span class="sa-count" id="cm-count" hidden></span></button>
       <button type="button" data-tab="site">Site control</button>
     </nav>
 
@@ -72,6 +73,19 @@ import { SITE } from "../../config";
       </div>
 
       <p class="sa-foot" id="foot"></p>
+    </section>
+
+    <!-- ===== Comments ===== -->
+    <section id="tab-comments" class="sa-tabpanel" hidden>
+      <div class="sa-toolbar">
+        <div>
+          <h2 class="sa-h">Comments and reviews</h2>
+          <p class="sa-muted" id="cm-note">Loading…</p>
+        </div>
+        <div class="sa-toolbar-right"><button type="button" class="sa-ghost" id="cm-refresh">Refresh</button></div>
+      </div>
+      <p class="sa-err" id="cm-err" role="alert"></p>
+      <div class="sa-cmlist" id="cm-list"></div>
     </section>
 
     <!-- ===== Site control ===== -->

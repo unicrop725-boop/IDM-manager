@@ -144,3 +144,19 @@ body.sadm { color-scheme: light dark; margin: 0; background: var(--sa-bg); color
   .sa-toolbar { align-items: flex-start; }
   .sa-wrap { padding: 16px 12px 48px; }
 }
+
+/* ===== Comments tab ===== */
+.sa-count { display: inline-block; min-width: 18px; margin-left: 7px; padding: 0 6px; border-radius: 9px; background: var(--sa-text); color: var(--sa-bg); font-size: 11.5px; font-weight: 700; line-height: 18px; text-align: center; }
+.sa-cmlist { display: grid; gap: 12px; }
+.sa-cm { max-width: none; padding: 18px 20px; }
+.sa-cm.is-pending { border-color: var(--sa-text); }
+.sa-cm-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.sa-cm-stars { color: #B58A2C; letter-spacing: 1px; font-size: 14px; }
+.sa-cm-tag { margin-left: auto; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 9px; background: var(--sa-soft); color: var(--sa-sub); }
+.sa-cm-tag.pending { background: #FFF1C2; color: #6b4d00; }
+.sa-cm-body { margin: 10px 0 14px; font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sa-cm-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.sa-cm-acts { display: flex; gap: 8px; }
+.sa-cm .sa-ghost { margin-top: 0; }
+.sa-cm .sa-ok { border-color: #4F9A2E; color: #2f6a17; }
+.sa-cm .sa-bad { color: var(--sa-bad); }

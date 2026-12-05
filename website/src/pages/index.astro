@@ -7,6 +7,7 @@ import RatioChart from "../components/RatioChart.astro";
 import { traceSeries, axis, finish, Y_TICKS } from "../lib/chartdata";
 import { SCENARIOS, RESOURCES, MEASURED, speedup } from "../lib/perf";
 import PostCard from "../components/PostCard.astro";
+import Comments from "../components/Comments.astro";
 import { SITE, buyHref } from "../config";
 import { getPosts } from "../lib/blog";
 
@@ -459,6 +460,12 @@ const stroke = 'fill="none" stroke="currentColor" stroke-width="2" stroke-lineca
   </section>
 
   <!-- ======================= From the blog ======================= -->
+  <section style="padding-top:20px">
+    <div class="wrap" style="max-width:800px">
+      <Comments page="home" title="What people say" intro="Tried BoltGrab, or read about it? Leave a review or a question. We read every one." button="Send review" />
+    </div>
+  </section>
+
   {latest.length > 0 && (
     <section style="padding-top:20px">
       <div class="wrap">

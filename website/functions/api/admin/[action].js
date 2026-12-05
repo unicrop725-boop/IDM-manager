@@ -55,6 +55,31 @@ export async function onRequest({ request, env, params }) {
     }
   }
 
+  if (action === "comments") {
+    if (!(await isAdmin(request, env))) return json({ error: "Sign in first." }, 401);
+    if (!env.STATS) return json({ error: "Comments are not set up on the server yet." }, 503);
+    try {
+      if (method === "GET") {
+        const rows = await env.STATS.prepare("SELECT id, page, name, rating, body, status, created_at FROM comments ORDER BY (status = 'pending') DESC, created_at DESC LIMIT 300").all();
+        const comments = rows.results || [];
+        return json({ comments, pending: comments.filter((c) => c.status === "pending").length });
+      }
+      if (method === "POST") {
+        if (!sameOrigin(request)) return json({ error: "Not allowed." }, 403);
+        const body = await request.json().catch(() => ({}));
+        const id = Number(body.id);
+        if (!Number.isInteger(id) || id < 1) return json({ error: "Unknown comment." }, 400);
+        if (body.action === "approve") await env.STATS.prepare("UPDATE comments SET status = 'approved' WHERE id = ?1").bind(id).run();
+        else if (body.action === "unapprove") await env.STATS.prepare("UPDATE comments SET status = 'pending' WHERE id = ?1").bind(id).run();
+        else if (body.action === "delete") await env.STATS.prepare("DELETE FROM comments WHERE id = ?1").bind(id).run();
+        else return json({ error: "Unknown action." }, 400);
+        return json({ ok: true });
+      }
+    } catch (e) {
+      return json({ error: "Could not reach the comments table. Has schema/comments.sql been run?" }, 500);
+    }
+  }
+
   if (action === "maintenance") {
     if (!(await isAdmin(request, env))) return json({ error: "Sign in first." }, 401);
     if (method === "GET") return json(await readState(env));

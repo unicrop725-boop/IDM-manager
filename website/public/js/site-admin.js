@@ -54,13 +54,62 @@
   /* ---------- tabs ---------- */
   var tabBtns = document.querySelectorAll(".sa-tabs button");
   function openTab(name) {
-    if (name !== "overview" && name !== "site") name = "overview";
+    if (name !== "overview" && name !== "site" && name !== "comments") name = "overview";
     for (var i = 0; i < tabBtns.length; i++) tabBtns[i].classList.toggle("is-active", tabBtns[i].getAttribute("data-tab") === name);
     $("tab-overview").hidden = name !== "overview";
     $("tab-site").hidden = name !== "site";
+    $("tab-comments").hidden = name !== "comments";
+    if (name === "comments") loadComments();
     if (location.hash.slice(1) !== name) history.replaceState(null, "", "#" + name);
   }
   for (var t = 0; t < tabBtns.length; t++) tabBtns[t].addEventListener("click", function () { openTab(this.getAttribute("data-tab")); });
+
+  /* ---------- comments and reviews ---------- */
+  var cmBusy = false;
+  function cmWhere(page) { return page === "home" ? "Home page" : page.replace(/^blog\//, "Blog: "); }
+  function cmBadge(n) { var b = $("cm-count"); b.textContent = n; b.hidden = !n; }
+  function cmAct(id, action) {
+    return api("/api/admin/comments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: id, action: action }) });
+  }
+  function drawComments(d) {
+    var box = $("cm-list");
+    clear(box);
+    cmBadge(d.pending);
+    $("cm-note").textContent = d.comments.length ? d.pending + " waiting for your review, " + (d.comments.length - d.pending) + " published." : "No comments yet.";
+    d.comments.forEach(function (c) {
+      var card = el("article", "sa-card sa-cm" + (c.status === "pending" ? " is-pending" : ""));
+      var head = el("div", "sa-cm-head");
+      head.appendChild(el("b", null, c.name));
+      if (c.rating) head.appendChild(el("span", "sa-cm-stars", "★".repeat(c.rating) + "☆".repeat(5 - c.rating)));
+      head.appendChild(el("span", "sa-cm-tag " + c.status, c.status === "pending" ? "Waiting" : "Published"));
+      card.appendChild(head);
+      card.appendChild(el("p", "sa-cm-body", c.body));
+      var foot = el("div", "sa-cm-foot");
+      foot.appendChild(el("span", "sa-muted", cmWhere(c.page) + " · " + ago(c.created_at)));
+      var acts = el("div", "sa-cm-acts");
+      function btn(label, action, cls) {
+        var b = el("button", "sa-ghost " + (cls || ""), label);
+        b.type = "button";
+        b.addEventListener("click", function () {
+          if (cmBusy) return;
+          if (action === "delete" && !confirm("Delete this comment for good?")) return;
+          cmBusy = true; b.disabled = true;
+          cmAct(c.id, action).then(loadComments).catch(function (e) { $("cm-err").textContent = e.message; }).then(function () { cmBusy = false; });
+        });
+        acts.appendChild(b);
+      }
+      if (c.status === "pending") btn("Approve and publish", "approve", "sa-ok"); else btn("Unpublish", "unapprove");
+      btn("Delete", "delete", "sa-bad");
+      foot.appendChild(acts);
+      card.appendChild(foot);
+      box.appendChild(card);
+    });
+  }
+  function loadComments() {
+    $("cm-err").textContent = "";
+    return api("/api/admin/comments").then(drawComments).catch(function (e) { if (e.message !== "signed out") $("cm-err").textContent = "Could not load comments. " + e.message; });
+  }
+  $("cm-refresh").addEventListener("click", loadComments);
 
   /* ---------- site visibility ---------- */
   var on = false;
@@ -374,6 +423,7 @@
       $("panel").hidden = false;
       openTab(location.hash.slice(1));
       load();
+      if (location.hash.slice(1) !== "comments") api("/api/admin/comments").then(function (d) { cmBadge(d.pending); }).catch(function () {});
       return api("/api/admin/maintenance").then(showState);
     })
     .catch(function (e) { if (e.message !== "signed out") { $("panel").hidden = false; $("err").textContent = "Could not load the current state. " + e.message; } });

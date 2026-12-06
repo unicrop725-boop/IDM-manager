@@ -24,7 +24,7 @@ use crate::db::Db;
 /// The Dodo product that sells BoltGrab Pro (`pdt_...`, Dodo dashboard > Products). A license key is accepted only if it
 /// belongs to this product. Test-mode and live-mode products have different ids: put the LIVE one here for releases
 /// (debug builds can override it with `FLOWGET_DODO_PRODUCT_ID`). While it is empty, activation refuses every key.
-pub const DODO_PRODUCT_ID: &str = "";
+pub const DODO_PRODUCT_ID: &str = "pdt_0NtUNXJwvDMGQHlxEOyer";
 
 /// Dodo's live API host (license keys bought for real). Test-mode keys live on https://test.dodopayments.com.
 pub const DODO_LIVE_API: &str = "https://live.dodopayments.com";

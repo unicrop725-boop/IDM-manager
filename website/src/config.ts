@@ -48,8 +48,8 @@ export const SITE = {
  */
 const env = import.meta.env as Record<string, string | undefined>;
 export const DODO = {
-  productId: (env.PUBLIC_DODO_PRODUCT_ID || "").trim(),
-  businessId: (env.PUBLIC_DODO_BUSINESS_ID || "").trim(),
+  productId: (env.PUBLIC_DODO_PRODUCT_ID || "pdt_0NtUNXJwvDMGQHlxEOyer").trim(),
+  businessId: (env.PUBLIC_DODO_BUSINESS_ID || "bus_0NsnhMJXK1oiR9POmaeFh").trim(),
   test: (env.PUBLIC_DODO_MODE || "").trim().toLowerCase() === "test",
 } as const;
 

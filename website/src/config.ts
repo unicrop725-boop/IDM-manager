@@ -51,11 +51,13 @@ export const DODO = {
   productId: (env.PUBLIC_DODO_PRODUCT_ID || "pdt_0NtUNXJwvDMGQHlxEOyer").trim(),
   businessId: (env.PUBLIC_DODO_BUSINESS_ID || "bus_0NsnhMJXK1oiR9POmaeFh").trim(),
   test: (env.PUBLIC_DODO_MODE || "").trim().toLowerCase() === "test",
+  // Set true while Dodo Live Mode verification is under review so /buy/ doesn't redirect to a disabled checkout link.
+  maintenance: true,
 } as const;
 
 /** Dodo's hosted checkout for the product, returning to /thanks/ (Dodo adds the license key to that address). "" until configured. */
 export const checkoutUrl = (): string => {
-  if (!/^pdt_[A-Za-z0-9]+$/.test(DODO.productId)) return "";
+  if (DODO.maintenance || !/^pdt_[A-Za-z0-9]+$/.test(DODO.productId)) return "";
   const host = DODO.test ? "test.checkout.dodopayments.com" : "checkout.dodopayments.com";
   const back = new URL("/thanks/", import.meta.env.SITE || "https://boltgrab.online").href;
   return `https://${host}/buy/${DODO.productId}?quantity=1&redirect_url=${encodeURIComponent(back)}`;

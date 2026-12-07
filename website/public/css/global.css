@@ -450,6 +450,17 @@ a.tag:hover { background: var(--grad); color: var(--on-brand); }
 .toc-box ol { margin: 0; padding-left: 20px; display: grid; gap: 5px; font-size: 16px; }
 .toc-box a { color: var(--muted); text-decoration: none; }
 .toc-box a:hover { color: var(--text); }
+/* Social links shown inside the blog (light pages; the icon files are drawn in the text colour through a mask) */
+.soc-ic { display: inline-block; flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.follow-box { margin-top: 40px; padding: 24px 28px; border: 1px solid var(--line-strong); background: var(--card); }
+.follow-box h2 { font-size: 22px; margin: 0 0 4px; }
+.follow-box p { color: var(--muted); margin: 0 0 16px; max-width: 560px; }
+.follow-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 10px; }
+.follow-list a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid var(--line-strong); background: var(--bg); color: var(--text); font-size: 14px; font-weight: 500; text-decoration: none; transition: border-color .15s, color .15s, transform .15s; }
+.follow-list a:hover { border-color: var(--lime-ink); color: var(--lime-ink); transform: translateY(-1px); text-decoration: none; }
+.post-follow b { display: block; font-size: 13px; font-weight: 600; margin-bottom: 12px; }
+.post-follow .share-row { flex-wrap: wrap; gap: 12px 14px; }
+.post-follow .soc-ic { width: 18px; height: 18px; }
 .cta-box { margin-top: 48px; padding: 32px; border-radius: 0; background: var(--tint); text-align: center; }
 .cta-box h2 { font-size: 28px; }
 .cta-box p { color: #5a5f45; margin: 8px auto 20px; max-width: 480px; }

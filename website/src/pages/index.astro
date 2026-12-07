@@ -10,6 +10,7 @@ import PostCard from "../components/PostCard.astro";
 import Comments from "../components/Comments.astro";
 import { SITE, buyHref } from "../config";
 import { getPosts } from "../lib/blog";
+import { SOCIAL } from "../lib/social";
 
 const latest = (await getPosts()).slice(0, 3);
 const scen = (id: string) => SCENARIOS.find((s) => s.id === id)!;
@@ -84,13 +85,7 @@ const jsonLd = [
     url: site + "/",
     logo: site + "/img/icon-256.png",
     email: SITE.supportEmail,
-    sameAs: [
-      "https://www.threads.com/@boltgrab",
-      "https://www.instagram.com/boltgrab/",
-      "https://medium.com/@shaitaj54",
-      "https://dev.to/taj_shai_694f78c2277b923d",
-      "https://www.reddit.com/user/boltgrab0/",
-    ],
+    sameAs: SOCIAL.filter((s) => s.sameAs !== false).map((s) => s.href),
   },
   { "@context": "https://schema.org", "@type": "WebSite", name: SITE.name, alternateName: ["Bolt Grab", "BoltGrab download manager", "boltgrab.online"], url: site + "/", inLanguage: SITE.language },
   {

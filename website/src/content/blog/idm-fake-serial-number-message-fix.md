@@ -35,7 +35,7 @@ You cannot tell which of these applies from the message alone. IDM support or th
 
 - **Do not search for a new key or a crack.** Pages that offer these are one of the usual ways people end up with malware, and a shared key is often blocked again soon.
 - **Do not run "activators" or patches as administrator.** You are giving unknown code full control of your PC.
-- **Do not ignore the odd behaviour.** If a copy of IDM was patched, run a scan with Windows Security before you do anything else.
+- **Do not ignore the odd behaviour.** If a copy of IDM was patched, run a scan with Windows Security before you do anything else. [How to spot a fake IDM](/blog/is-this-the-real-internet-download-manager-fake-idm-check/) has the cleanup steps.
 
 ## Your options
 

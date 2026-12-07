@@ -5,6 +5,8 @@ import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
 import TagList from "../../components/TagList.astro";
 import Comments from "../../components/Comments.astro";
+import FollowUs from "../../components/FollowUs.astro";
+import { SOCIAL } from "../../lib/social";
 import { SITE, buyHref } from "../../config";
 import { formatDate, getPosts, readingMinutes, relatedPosts } from "../../lib/blog";
 
@@ -109,6 +111,16 @@ if (faq.length > 0) {
             <span class="copied" role="status" hidden>Link copied</span>
           </div>
         </div>
+        <div class="post-follow">
+          <b>Follow BoltGrab</b>
+          <div class="share-row">
+            {SOCIAL.map((s) => (
+              <a href={s.href} target="_blank" rel="noopener noreferrer me" aria-label={`BoltGrab on ${s.name}`} title={s.name}>
+                <span class="soc-ic" style={`--ic:url(${s.icon})`} aria-hidden="true"></span>
+              </a>
+            ))}
+          </div>
+        </div>
         {tags.length > 0 && <div class="post-tags"><TagList tags={tags} /></div>}
         {toc.length >= 3 && (
           <nav class="post-toc" aria-label="In this article">
@@ -139,6 +151,8 @@ if (faq.length > 0) {
         )}
 
         <Comments page={`blog/${post.id}`} title="Comments" intro="Did this help? Tell other readers what worked for you, or what was missing." />
+
+        <FollowUs />
 
         <aside class="cta-box">
           <h2>Downloads that don't give up</h2>

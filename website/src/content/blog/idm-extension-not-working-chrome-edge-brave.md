@@ -36,7 +36,7 @@ If downloads from normal links work but the video button is missing on YouTube o
 
 ## 4. Remove and reinstall the extension
 
-Remove the extension, restart the browser, and install it again. Use the source IDM itself points to, or the extension file in IDM's install folder. Reports on the web store mention fake copies with similar names, so check the publisher before you install.
+Remove the extension, restart the browser, and install it again. Use the source IDM itself points to, or the extension file in IDM's install folder. Reports on the web store mention fake copies with similar names, so check the publisher before you install. [How to tell the real IDM from a fake](/blog/is-this-the-real-internet-download-manager-fake-idm-check/) shows what to look for.
 
 ## 5. Update your browser (and IDM)
 

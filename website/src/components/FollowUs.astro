@@ -1,0 +1,23 @@
+---
+import { SOCIAL } from "../lib/social";
+
+interface Props {
+  heading?: string;
+  text?: string;
+}
+const { heading = "Follow BoltGrab", text = "Find BoltGrab on these sites and follow along for new guides and updates." } = Astro.props;
+---
+<aside class="follow-box" aria-labelledby="follow-h">
+  <h2 id="follow-h">{heading}</h2>
+  <p>{text}</p>
+  <ul class="follow-list">
+    {SOCIAL.map((s) => (
+      <li>
+        <a href={s.href} target="_blank" rel="noopener noreferrer me" aria-label={`BoltGrab on ${s.name}`}>
+          <span class="soc-ic" style={`--ic:url(${s.icon})`} aria-hidden="true"></span>
+          <span>{s.name}</span>
+        </a>
+      </li>
+    ))}
+  </ul>
+</aside>

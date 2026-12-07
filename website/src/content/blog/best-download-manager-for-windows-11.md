@@ -94,4 +94,4 @@ There is more detail on the [features page](/features/), measured results on the
 
 ## A note on other free options
 
-Newer free, open-source managers such as AB Download Manager and Xtreme Download Manager also exist and appear often in 2026 roundups. We have not compared them on our [comparison page](/compare/), so we make no claims about them here. Try one if you want a free option with a modern look.
+Newer free, open-source managers such as AB Download Manager and Xtreme Download Manager also exist and appear often in 2026 roundups. We compare the two from their own pages in [AB Download Manager vs Xtreme Download Manager](/blog/ab-download-manager-vs-xtreme-download-manager-free-windows/). They are not yet on our [comparison page](/compare/), so we make no claims about them there.

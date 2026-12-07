@@ -1,5 +1,6 @@
 ---
 import { SITE } from "../config";
+import { SOCIAL } from "../lib/social";
 const year = new Date().getFullYear();
 ---
 <footer>
@@ -14,21 +15,11 @@ const year = new Date().getFullYear();
         </a>
         <p class="foot-about">A fast, patient download manager for Windows. It splits files across many connections and carries on after any interruption.</p>
         <div class="foot-social" aria-label="Social media">
-          <a href="https://www.threads.com/@boltgrab" target="_blank" rel="noopener noreferrer" aria-label="BoltGrab on Threads" title="Threads">
-            <img src="/img/social/threads.svg" alt="Threads" width="20" height="20" loading="lazy" />
-          </a>
-          <a href="https://www.instagram.com/boltgrab/" target="_blank" rel="noopener noreferrer" aria-label="BoltGrab on Instagram" title="Instagram">
-            <img src="/img/social/instagram.svg" alt="Instagram" width="20" height="20" loading="lazy" />
-          </a>
-          <a href="https://medium.com/@shaitaj54" target="_blank" rel="noopener noreferrer" aria-label="BoltGrab on Medium" title="Medium">
-            <img src="/img/social/medium.svg" alt="Medium" width="20" height="20" loading="lazy" />
-          </a>
-          <a href="https://dev.to/taj_shai_694f78c2277b923d" target="_blank" rel="noopener noreferrer" aria-label="BoltGrab on Dev.to" title="Dev.to">
-            <img src="/img/social/devdotto.svg" alt="Dev.to" width="20" height="20" loading="lazy" />
-          </a>
-          <a href="https://www.reddit.com/user/boltgrab0/" target="_blank" rel="noopener noreferrer" aria-label="BoltGrab on Reddit" title="Reddit">
-            <img src="/img/social/reddit.svg" alt="Reddit" width="20" height="20" loading="lazy" />
-          </a>
+          {SOCIAL.map((s) => (
+            <a href={s.href} target="_blank" rel="noopener noreferrer me" aria-label={`BoltGrab on ${s.name}`} title={s.name}>
+              <img src={s.icon} alt={s.name} width="20" height="20" loading="lazy" />
+            </a>
+          ))}
         </div>
       </div>
       <div>

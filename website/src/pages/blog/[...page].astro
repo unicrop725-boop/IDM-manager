@@ -2,6 +2,7 @@
 import type { GetStaticPaths } from "astro";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
+import FollowUs from "../../components/FollowUs.astro";
 import { SITE } from "../../config";
 import { MIN_POSTS_FOR_TAG_PAGE, allTags, getPosts } from "../../lib/blog";
 
@@ -73,6 +74,8 @@ const jsonLd = [
           <a class="btn btn-ghost" href={page.url.next || "#"} aria-disabled={page.url.next ? undefined : "true"} rel="next">Older →</a>
         </nav>
       )}
+
+      <FollowUs text="New guides land here first. Find BoltGrab on these sites to follow along." />
     </div>
   </section>
 </Base>

@@ -244,6 +244,22 @@ export default function LicenseModal({ status, onClose, onRefreshStatus, require
                 </button>
               </div>
             </div>
+          ) : status.isTrial ? (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="flex items-center gap-1.5 font-bold text-amber-400">
+                  <ShieldCheck size={16} />
+                  <span>Free trial</span>
+                </span>
+                <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-[10px] text-amber-300 font-medium">
+                  {status.daysRemaining} {status.daysRemaining === 1 ? "day" : "days"} left
+                </span>
+              </div>
+              <p className="text-[11px] text-zinc-300">
+                You have everything in BoltGrab Pro during the trial: up to 32 connections, Turbo Mode and media downloads.
+                When it ends, BoltGrab asks for a license key before it downloads anything.
+              </p>
+            </div>
           ) : (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 space-y-2">
               <div className="flex items-center justify-between">

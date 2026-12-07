@@ -22,11 +22,13 @@ const close = () => run("close", (w) => w.close());
 interface TitleBarProps {
   /** True once a license key has been confirmed on this PC. Shows the "Active" pill. */
   licensed?: boolean;
+  /** Whole days left of the free trial while it runs (no license yet). Shows the "Free trial" pill. */
+  trialDaysLeft?: number;
   /** Opens the license dialog (the pill is a button). */
   onOpenLicense?: () => void;
 }
 
-export const TitleBar: React.FC<TitleBarProps> = ({ licensed = false, onOpenLicense }) => {
+export const TitleBar: React.FC<TitleBarProps> = ({ licensed = false, trialDaysLeft, onOpenLicense }) => {
   return (
     <div
       data-tauri-drag-region
@@ -62,6 +64,18 @@ export const TitleBar: React.FC<TitleBarProps> = ({ licensed = false, onOpenLice
           >
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
             License active
+          </button>
+        )}
+        {!licensed && trialDaysLeft !== undefined && (
+          <button
+            type="button"
+            onClick={onOpenLicense}
+            title="Your free trial gives you everything in BoltGrab Pro. Click to enter a license key or buy."
+            data-tauri-drag-region="false"
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-600 transition hover:bg-amber-500/20"
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-hidden="true" />
+            Free trial: {trialDaysLeft} {trialDaysLeft === 1 ? "day" : "days"} left
           </button>
         )}
       </div>

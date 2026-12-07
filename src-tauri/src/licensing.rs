@@ -29,7 +29,10 @@ pub const DODO_PRODUCT_ID: &str = "pdt_0NtUNXJwvDMGQHlxEOyer";
 /// Dodo's live API host (license keys bought for real). Test-mode keys live on https://test.dodopayments.com.
 pub const DODO_LIVE_API: &str = "https://live.dodopayments.com";
 
-pub const TRIAL_DURATION_SECS: u64 = 30 * 86400; // 30 Days
+/// The free trial: full Pro for this long from the first launch on a PC. After it, the activation screen returns
+/// (see `get_status_with`). Change here to taste.
+pub const TRIAL_DURATION_DAYS: u64 = 3;
+pub const TRIAL_DURATION_SECS: u64 = TRIAL_DURATION_DAYS * 86400;
 
 /// How long a license keeps working without Dodo confirming it. A genuine key is confirmed at activation and then
 /// re-confirmed regularly while the PC is online, so honest users never notice; a PC that stays offline longer than this
@@ -62,6 +65,13 @@ pub struct TrialAndLicenseStatus {
     pub license_notice: Option<String>,
 }
 
+impl TrialAndLicenseStatus {
+    /// Whether downloading is open on this PC: a confirmed license, or a free trial that has not run out.
+    pub fn can_download(&self) -> bool {
+        self.is_licensed || self.is_trial
+    }
+}
+
 fn current_timestamp() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -91,6 +101,9 @@ fn get_machine_seed_file() -> Option<PathBuf> {
 
 /// Read seed from file
 fn read_file_seed() -> Option<u64> {
+    if cfg!(test) {
+        return None; // tests use only their own temporary database, never this PC's real seed
+    }
     let path = get_machine_seed_file()?;
     let content = fs::read_to_string(path).ok()?;
     let trimmed = content.trim();
@@ -99,6 +112,9 @@ fn read_file_seed() -> Option<u64> {
 
 /// Write seed to file
 fn write_file_seed(ts: u64) {
+    if cfg!(test) {
+        return;
+    }
     if let Some(path) = get_machine_seed_file() {
         if let Some(parent) = path.parent() {
             let _ = fs::create_dir_all(parent);
@@ -110,6 +126,9 @@ fn write_file_seed(ts: u64) {
 /// Read seed from Windows Registry
 #[cfg(target_os = "windows")]
 fn read_registry_seed() -> Option<u64> {
+    if cfg!(test) {
+        return None;
+    }
     let output = crate::tools::hide_window(&mut Command::new("reg"))
         .args(["query", "HKCU\\Software\\FlowGet", "/v", "TrialSeed"])
         .output()
@@ -137,6 +156,9 @@ fn read_registry_seed() -> Option<u64> {
 /// Write seed to Windows Registry
 #[cfg(target_os = "windows")]
 fn write_registry_seed(ts: u64) {
+    if cfg!(test) {
+        return;
+    }
     let _ = crate::tools::hide_window(&mut Command::new("reg"))
         .args([
             "add",
@@ -155,56 +177,72 @@ fn write_registry_seed(ts: u64) {
 #[cfg(not(target_os = "windows"))]
 fn write_registry_seed(_ts: u64) {}
 
+/// The trial start to believe, given what each store holds: the OLDEST non-zero value (so deleting or editing one
+/// store forward does not restart the trial), but never a moment in the future (a start edited forward would extend
+/// the trial). `None` when no store holds a start, i.e. the first launch.
+fn pick_trial_start(db_ts: Option<u64>, file_ts: Option<u64>, reg_ts: Option<u64>, now: u64) -> Option<u64> {
+    let oldest = [db_ts, file_ts, reg_ts].into_iter().flatten().filter(|t| *t > 0).min()?;
+    Some(if oldest > now + 300 { now } else { oldest })
+}
+
+/// The trial start, once per run of the program in release builds (three stores are read, one of them by starting
+/// `reg.exe`, which is too slow to repeat on every status check). Tests skip the cache and the file/registry stores.
+static TRIAL_START_CACHE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Get securely established trial start timestamp using multi-location redundancy
 pub async fn get_or_init_trial_start(db: &Db) -> u64 {
-    let db_ts = db
-        .get_setting("trial_started_at")
-        .await
-        .and_then(|s| s.parse::<u64>().ok());
+    use std::sync::atomic::Ordering;
+    if !cfg!(test) {
+        let cached = TRIAL_START_CACHE.load(Ordering::Relaxed);
+        if cached > 0 {
+            return cached;
+        }
+    }
+
+    let now = current_timestamp();
+    let db_ts = db.get_setting("trial_started_at").await.and_then(|s| s.parse::<u64>().ok());
     let file_ts = read_file_seed();
     let reg_ts = read_registry_seed();
 
-    let mut timestamps = Vec::new();
-    if let Some(ts) = db_ts {
-        if ts > 0 {
-            timestamps.push(ts);
-        }
+    // First launch: no store has a start yet, so the trial begins now. Otherwise believe the oldest one, and put it
+    // back into any store that was deleted or edited, so all three agree again.
+    let start = pick_trial_start(db_ts, file_ts, reg_ts, now).unwrap_or(now);
+    if db_ts != Some(start) {
+        let _ = db.set_setting("trial_started_at", &start.to_string()).await;
     }
-    if let Some(ts) = file_ts {
-        if ts > 0 {
-            timestamps.push(ts);
-        }
+    if file_ts != Some(start) {
+        write_file_seed(start);
     }
-    if let Some(ts) = reg_ts {
-        if ts > 0 {
-            timestamps.push(ts);
-        }
+    if reg_ts != Some(start) {
+        write_registry_seed(start);
     }
 
-    if timestamps.is_empty() {
-        // First install! Create fresh trial starting now
-        let now = current_timestamp();
-        let _ = db.set_setting("trial_started_at", &now.to_string()).await;
-        write_file_seed(now);
-        write_registry_seed(now);
-        now
-    } else {
-        // Take the MINIMUM (oldest) timestamp detected across all stores to prevent rollback
-        let oldest = *timestamps.iter().min().unwrap();
-
-        // Self-heal any location that was deleted or tampered forward
-        if db_ts != Some(oldest) {
-            let _ = db.set_setting("trial_started_at", &oldest.to_string()).await;
-        }
-        if file_ts != Some(oldest) {
-            write_file_seed(oldest);
-        }
-        if reg_ts != Some(oldest) {
-            write_registry_seed(oldest);
-        }
-
-        oldest
+    if !cfg!(test) {
+        TRIAL_START_CACHE.store(start, Ordering::Relaxed);
     }
+    start
+}
+
+/// The time to judge the trial by, or `None` when this PC's clock is earlier than a moment it was already seen at
+/// inside the trial: someone set the date back to stretch the trial. While the clock is behind, the trial is off
+/// (the activation screen asks for the right date); fixing the clock brings it straight back, so a legitimate clock
+/// correction costs nothing. The "last seen" moment is saved sealed to this PC (editing the database cannot move it),
+/// at most every 10 minutes, and only while the trial is running: a clock that wrongly jumps far ahead and is then
+/// fixed must not end the trial for good.
+async fn trial_clock(db: &Db, now: u64, trial_end: u64) -> Option<u64> {
+    let id = machine_id(db).await;
+    let seen = db
+        .get_setting("trial_seen_at")
+        .await
+        .and_then(|v| open_stamp(&id, "trial", &v))
+        .unwrap_or(0);
+    if seen > now + 300 {
+        return None;
+    }
+    if now < trial_end && now.saturating_sub(seen) >= 600 {
+        let _ = db.set_setting("trial_seen_at", &seal_stamp(&id, "trial", now)).await;
+    }
+    Some(now)
 }
 
 /// Evaluate current trial and license status
@@ -224,6 +262,7 @@ pub const PROTECTED_SETTINGS: &[&str] = &[
     "license_checked_at",
     "machine_id",
     "trial_started_at",
+    "trial_seen_at",
     "turbo_mode",
     "default_connections",
 ];
@@ -247,9 +286,11 @@ async fn enforce_with(db: &Db, engine: &flowget_engine::Engine) -> TrialAndLicen
 }
 
 async fn get_status_with(db: &Db) -> TrialAndLicenseStatus {
-    let now = current_timestamp();
-    let trial_start = 0u64;
+    get_status_at(db, current_timestamp()).await
+}
 
+/// `get_status_with` for a given wall-clock time (tests move the clock; the program always passes the real one).
+async fn get_status_at(db: &Db, now: u64) -> TrialAndLicenseStatus {
     let saved_key: Option<String> = db.get_setting("license_key").await.filter(|k| !k.is_empty());
     let instance: Option<String> = db.get_setting("license_instance_id").await.filter(|k| !k.is_empty());
     let mut is_licensed = false;
@@ -271,19 +312,43 @@ async fn get_status_with(db: &Db) -> TrialAndLicenseStatus {
         }
     }
 
-    // Paid-only: there is no free trial. Without a license the app runs in
-    // limited basic mode (2 connections, no Turbo, no media streams).
-    let _ = now;
-    let days_remaining = 0u32;
-    let is_expired = !is_licensed;
-    let is_trial = false;
+    // Free trial: a PC without a license gets full Pro for TRIAL_DURATION_DAYS from its first launch. When it runs out
+    // the activation screen comes back, and the limited mode below (2 connections, no Turbo, no media) applies.
+    let mut is_trial = false;
+    let mut trial_over = false;
+    let mut clock_behind = false;
+    let mut days_remaining = 0u32;
+    let mut trial_start = 0u64;
+    if !is_licensed {
+        trial_start = get_or_init_trial_start(db).await;
+        let trial_end = trial_start.saturating_add(TRIAL_DURATION_SECS);
+        match trial_clock(db, now, trial_end).await {
+            None => clock_behind = true,
+            Some(t) if t < trial_end => {
+                is_trial = true;
+                days_remaining = (trial_end - t).div_ceil(86400) as u32;
+            }
+            Some(_) => trial_over = true,
+        }
+    }
+    let is_expired = !is_licensed && !is_trial;
 
-    let max_connections = if is_licensed { 32 } else { 2 };
-    let turbo_mode_allowed = is_licensed;
-    let media_download_allowed = is_licensed;
+    let pro = is_licensed || is_trial;
+    let max_connections = if pro { 32 } else { 2 };
+    let turbo_mode_allowed = pro;
+    let media_download_allowed = pro;
 
     let license_email = if is_licensed { db.get_setting("license_email").await.filter(|e| !e.is_empty()) } else { None };
     let license_tier = if is_licensed { Some(LICENSE_TIER.to_string()) } else { None };
+
+    let license_notice = match db.get_setting("license_notice").await.filter(|n| !n.is_empty()) {
+        Some(n) => Some(n),
+        None if needs_new_key => Some("BoltGrab licensing has moved to a new system. Enter the license key from your purchase email to continue.".to_string()),
+        None if needs_online_check => Some("Your license could not be confirmed online for a while. Connect to the internet and it will be checked again automatically.".to_string()),
+        None if clock_behind => Some("Your PC's clock is earlier than it was before. Set the correct date and time to continue your free trial.".to_string()),
+        None if trial_over => Some(format!("Your {TRIAL_DURATION_DAYS}-day free trial has ended. Enter your license key, or buy BoltGrab Pro, to keep downloading.")),
+        None => None,
+    };
 
     TrialAndLicenseStatus {
         is_licensed,
@@ -297,15 +362,7 @@ async fn get_status_with(db: &Db) -> TrialAndLicenseStatus {
         license_key: if is_licensed { saved_key } else { None },
         license_email,
         license_tier,
-        license_notice: db.get_setting("license_notice").await.filter(|n| !n.is_empty()).or_else(|| {
-            if needs_new_key {
-                Some("BoltGrab licensing has moved to a new system. Enter the license key from your purchase email to continue.".to_string())
-            } else {
-                needs_online_check.then(|| {
-                    "Your license could not be confirmed online for a while. Connect to the internet and it will be checked again automatically.".to_string()
-                })
-            }
-        }),
+        license_notice,
     }
 }
 
@@ -641,7 +698,15 @@ mod tests {
         (base, seen)
     }
 
+    /// A PC whose free trial ended long ago: the "no license" state most tests are about (limited mode, activation gate).
     async fn test_db() -> (Db, tempfile::TempDir) {
+        let (db, dir) = fresh_db().await;
+        db.set_setting("trial_started_at", &(current_timestamp() - 10 * 86400).to_string()).await.unwrap();
+        (db, dir)
+    }
+
+    /// A PC on its first launch: nothing stored yet, so the trial starts the first time the status is read.
+    async fn fresh_db() -> (Db, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let db = Db::open(&dir.path().join("t.db"), dir.path()).await.unwrap();
         (db, dir)
@@ -681,6 +746,31 @@ mod tests {
         let id = machine_id(&db).await;
         assert_eq!(id.len(), 64, "sha-256 hex");
         assert_eq!(id, machine_id(&db).await, "stable between calls");
+    }
+
+    /// "I entered the key, closed the app, opened it again and had to enter it again": the license must come back
+    /// from the database file after a restart, with no network (and with Dodo failing) at start-up.
+    #[tokio::test]
+    async fn an_activated_license_survives_closing_and_reopening_the_app() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("flowget.db");
+        {
+            let db = Db::open(&path, dir.path()).await.unwrap();
+            let (base, _s) = mock_server(201, ACTIVATED).await;
+            assert!(activate_license_with(&db, KEY, &ep(&base)).await.unwrap().is_licensed);
+            drop(db);
+        }
+        for round in 1..=3 {
+            let db = Db::open(&path, dir.path()).await.unwrap();
+            let st = get_status_with(&db).await;
+            assert!(st.is_licensed, "restart {round}: the license was lost");
+            assert_eq!(st.license_key.as_deref(), Some(KEY));
+            assert_eq!(st.license_email.as_deref(), Some("me@x.co"));
+            // The start-up re-check with no internet must not remove it either.
+            assert!(!recheck_with(&db, &ep(&dead_server().await)).await);
+            assert!(get_status_with(&db).await.is_licensed, "restart {round}: lost after the re-check");
+            drop(db);
+        }
     }
 
     #[tokio::test]
@@ -931,7 +1021,7 @@ mod tests {
     #[test]
     fn license_bookkeeping_and_limit_settings_are_protected_from_the_generic_writer() {
         for k in ["license_key", "License_Key", "license_instance_id", " license_tier ", "LICENSE_EMAIL", "license_notice", "license_checked_at",
-                  "machine_id", "trial_started_at", "turbo_mode", "TURBO_MODE", "default_connections"] {
+                  "machine_id", "trial_started_at", "trial_seen_at", "turbo_mode", "TURBO_MODE", "default_connections"] {
             assert!(is_protected_setting(k), "{k}");
         }
         for k in ["theme", "language", "proxy", "download_dir", "auto_extract", ""] {
@@ -952,5 +1042,177 @@ mod tests {
         activate_license_with(&db, KEY, &ep(&base)).await.unwrap();
         let st = deactivate_license_with(&db, &ep(&dead_server().await)).await.unwrap();
         assert!(!st.is_licensed, "offline deactivation still clears the local license");
+    }
+
+    // ---- the free trial ------------------------------------------------------------------------------------------
+
+    /// Starts a trial that began at `start` (what the first launch would have stored).
+    async fn trial_began_at(db: &Db, start: u64) {
+        db.set_setting("trial_started_at", &start.to_string()).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_new_install_gets_a_three_day_trial_with_pro_limits() {
+        let (db, _d) = fresh_db().await;
+        let before = current_timestamp();
+        let st = get_status_with(&db).await;
+        assert!(st.is_trial && !st.is_licensed && !st.is_expired && st.can_download());
+        assert_eq!(st.days_remaining, 3);
+        assert!(st.max_connections == 32 && st.turbo_mode_allowed && st.media_download_allowed);
+        assert!(st.license_key.is_none() && st.license_notice.is_none());
+        assert!(st.trial_started_at >= before && st.trial_started_at <= current_timestamp());
+        assert_eq!(db.get_setting("trial_started_at").await.unwrap(), st.trial_started_at.to_string(), "the start is remembered");
+
+        let engine = test_engine();
+        enforce_with(&db, &engine).await;
+        assert_eq!(engine.connection_cap(), 32);
+        engine.set_turbo_mode(true);
+        assert!(engine.turbo_mode(), "Turbo works during the trial");
+    }
+
+    #[tokio::test]
+    async fn the_trial_start_does_not_move_when_the_app_is_opened_again() {
+        let (db, _d) = fresh_db().await;
+        let first = get_status_with(&db).await.trial_started_at;
+        for _ in 0..3 {
+            assert_eq!(get_status_with(&db).await.trial_started_at, first);
+        }
+    }
+
+    #[tokio::test]
+    async fn the_trial_counts_down_and_ends_after_exactly_three_days() {
+        let t0 = 1_700_000_000u64;
+        for (elapsed, days, trial) in [
+            (0, 3, true),
+            (DAY - 100, 3, true),
+            (DAY + 10, 2, true),
+            (2 * DAY + 10, 1, true),
+            (3 * DAY - 60, 1, true),
+            (3 * DAY, 0, false),
+            (3 * DAY + 1, 0, false),
+            (30 * DAY, 0, false),
+        ] {
+            let (db, _d) = fresh_db().await;
+            trial_began_at(&db, t0).await;
+            let st = get_status_at(&db, t0 + elapsed).await;
+            assert_eq!(st.is_trial, trial, "{elapsed}s in");
+            assert_eq!(st.days_remaining, days, "{elapsed}s in");
+            assert_eq!(st.can_download(), trial);
+            assert_eq!(st.is_expired, !trial);
+            assert_eq!(st.max_connections, if trial { 32 } else { 2 }, "{elapsed}s in");
+            assert_eq!(st.turbo_mode_allowed || st.media_download_allowed, trial, "{elapsed}s in");
+        }
+    }
+
+    #[tokio::test]
+    async fn when_the_trial_ends_the_gate_says_so_and_the_engine_drops_to_basic() {
+        let (db, _d) = test_db().await; // trial ended 10 days ago
+        let st = get_status_with(&db).await;
+        assert!(!st.is_trial && st.is_expired && !st.can_download());
+        let notice = st.license_notice.unwrap();
+        assert!(notice.contains("3-day free trial has ended"), "{notice}");
+        let engine = test_engine();
+        engine.set_turbo_mode(true);
+        enforce_with(&db, &engine).await;
+        assert_eq!(engine.connection_cap(), 2);
+        assert!(!engine.turbo_mode());
+    }
+
+    #[tokio::test]
+    async fn a_license_replaces_the_trial_and_survives_its_end() {
+        let (db, _d) = fresh_db().await;
+        assert!(get_status_with(&db).await.is_trial);
+        let (base, _s) = mock_server(201, ACTIVATED).await;
+        let st = activate_license_with(&db, KEY, &ep(&base)).await.unwrap();
+        assert!(st.is_licensed && !st.is_trial && !st.is_expired && st.days_remaining == 0 && st.can_download());
+        // Long after the trial would have ended the license still opens everything.
+        let st = get_status_at(&db, current_timestamp() + 5 * DAY - 1).await;
+        assert!(st.is_licensed && st.max_connections == 32 && st.license_notice.is_none());
+        // Deactivating after the trial's end leaves no trial to fall back on.
+        deactivate_license_with(&db, &ep(&base)).await.unwrap();
+        let st = get_status_at(&db, current_timestamp() + 5 * DAY).await;
+        assert!(!st.is_licensed && !st.is_trial && st.is_expired);
+    }
+
+    #[tokio::test]
+    async fn setting_the_clock_back_does_not_extend_the_trial() {
+        let t0 = 1_700_000_000u64;
+        let (db, _d) = fresh_db().await;
+        trial_began_at(&db, t0).await;
+        let st = get_status_at(&db, t0 + 2 * DAY).await; // day 2: the PC is seen here
+        assert!(st.is_trial && st.days_remaining == 1);
+        // The user sets the date back to day 0 (or day 1): no trial while the clock is behind.
+        for back in [t0, t0 + DAY, t0 + 2 * DAY - 400] {
+            let st = get_status_at(&db, back).await;
+            assert!(!st.is_trial && !st.can_download() && st.max_connections == 2, "clock at {back}");
+            assert!(st.license_notice.unwrap().contains("clock"));
+        }
+        // Setting it right again brings the rest of the trial back, no more and no less.
+        let st = get_status_at(&db, t0 + 2 * DAY + 60).await;
+        assert!(st.is_trial && st.days_remaining == 1);
+        assert!(!get_status_at(&db, t0 + 3 * DAY).await.is_trial, "the end date did not move");
+    }
+
+    #[tokio::test]
+    async fn a_clock_that_jumped_ahead_and_was_fixed_does_not_end_the_trial() {
+        let t0 = 1_700_000_000u64;
+        let (db, _d) = fresh_db().await;
+        trial_began_at(&db, t0).await;
+        assert!(!get_status_at(&db, t0 + 400 * DAY).await.is_trial, "the clock says the trial is long over");
+        let st = get_status_at(&db, t0 + DAY).await;
+        assert!(st.is_trial && st.days_remaining == 2, "back to the real date: the trial is still there");
+    }
+
+    #[tokio::test]
+    async fn the_last_seen_moment_cannot_be_forged_in_the_database() {
+        let t0 = 1_700_000_000u64;
+        let id = {
+            let (db, _d) = fresh_db().await;
+            machine_id(&db).await
+        };
+        for (why, forged) in [
+            ("plain far-future number", (t0 + 90 * DAY).to_string()),
+            ("seal from another PC", seal_stamp("some-other-pc", "trial", t0 + 90 * DAY)),
+            ("seal for another purpose", seal_stamp(&id, "SOME-KEY", t0 + 90 * DAY)),
+            ("garbage", "x.y".to_string()),
+            ("huge", "9".repeat(100_000)),
+        ] {
+            let (db, _d) = fresh_db().await;
+            trial_began_at(&db, t0).await;
+            db.set_setting("trial_seen_at", &forged).await.unwrap();
+            // A forged "seen" must not switch the trial off (that would be a way to lock someone out) ...
+            let st = get_status_at(&db, t0 + DAY).await;
+            assert!(st.is_trial, "forged value accepted: {why}");
+        }
+    }
+
+    #[test]
+    fn the_oldest_trial_start_wins_and_a_start_in_the_future_is_not_believed() {
+        let now = 1_700_000_000u64;
+        assert_eq!(pick_trial_start(None, None, None, now), None, "first launch");
+        assert_eq!(pick_trial_start(Some(now - 100), None, None, now), Some(now - 100));
+        assert_eq!(pick_trial_start(Some(now - 100), Some(now - 5 * DAY), Some(now - 9), now), Some(now - 5 * DAY), "a deleted or reset store cannot restart the trial");
+        assert_eq!(pick_trial_start(Some(0), None, Some(now - 50), now), Some(now - 50), "zero means empty");
+        assert_eq!(pick_trial_start(Some(now + 30 * DAY), Some(now + 30 * DAY), None, now), Some(now), "edited forward: no longer trial");
+        assert_eq!(pick_trial_start(Some(now + 200), None, None, now), Some(now + 200), "a few minutes of clock skew is fine");
+    }
+
+    #[tokio::test]
+    async fn a_trial_start_edited_into_the_future_is_pulled_back_to_now() {
+        let (db, _d) = fresh_db().await;
+        let now = current_timestamp();
+        trial_began_at(&db, now + 30 * DAY).await;
+        let st = get_status_with(&db).await;
+        assert!(st.trial_started_at <= current_timestamp(), "start must not stay in the future");
+        assert_eq!(st.days_remaining, 3, "still just three days, not thirty-three");
+        assert_eq!(db.get_setting("trial_started_at").await.unwrap(), st.trial_started_at.to_string(), "the store is repaired");
+    }
+
+    #[tokio::test]
+    async fn a_trial_that_started_in_an_older_build_is_not_restarted() {
+        let (db, _d) = fresh_db().await;
+        trial_began_at(&db, current_timestamp() - 2 * DAY - 3600).await;
+        let st = get_status_with(&db).await;
+        assert!(st.is_trial && st.days_remaining == 1);
     }
 }

@@ -253,6 +253,25 @@ pub fn run() {
                 });
             }
 
+            // The free trial can run out while the app is open: notice within a minute, drop the Pro limits (also for
+            // downloads already running) and tell the window, so the activation screen appears without a restart.
+            {
+                let db = db.clone();
+                let handle = app.handle().clone();
+                let eng = engine.clone();
+                tauri::async_runtime::spawn(async move {
+                    let mut was_open = licensing::get_status(&db).await.can_download();
+                    loop {
+                        tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                        let st = licensing::enforce_on_engine(&db, &eng).await;
+                        if st.can_download() != was_open {
+                            was_open = st.can_download();
+                            let _ = handle.emit("license-changed", ());
+                        }
+                    }
+                });
+            }
+
             tauri::async_runtime::spawn(event_pump(app.handle().clone(), db.clone(), rx));
             clipboard_watch::start(app.handle().clone(), db.clone());
 

@@ -241,8 +241,11 @@ Only browser extensions can reach the local port, not web pages, and every reque
 
 ## 11. Trial and license
 
-A new installation has a 30-day trial. A license key is verified offline against a signature (*Help >
-Activate License...*). Turbo Mode requires an active trial or license.
+A new installation has a free 3-day trial with every Pro feature (up to 32 connections, Turbo Mode, media
+downloads), counted from the first launch on that PC. The title bar shows the days left. When the trial ends
+BoltGrab shows the activation screen and downloads nothing until a license key is accepted. Turning the PC's
+clock back does not extend the trial: while the date is earlier than it was before, the trial is paused and
+the activation screen asks you to set the correct date.
 
 ## 12. Keyboard shortcuts
 

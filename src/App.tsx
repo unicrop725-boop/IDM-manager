@@ -1006,7 +1006,11 @@ export default function App() {
       )}
 
       {/* 1. Custom Frameless Title Bar */}
-      <TitleBar licensed={Boolean(licenseStatus?.isLicensed)} onOpenLicense={() => setIsLicenseModalOpen(true)} />
+      <TitleBar
+        licensed={Boolean(licenseStatus?.isLicensed)}
+        trialDaysLeft={licenseStatus?.isTrial && !licenseStatus.isLicensed ? licenseStatus.daysRemaining : undefined}
+        onOpenLicense={() => setIsLicenseModalOpen(true)}
+      />
 
       {/* 2. Menu Bar with Dropdowns and Live Search */}
       <MenuBar
@@ -1360,9 +1364,9 @@ export default function App() {
         />
       )}
 
-      {/* Activation gate: until a valid license key is accepted, nothing else in the app can be used. It sits below
-          the title bar, so the window can still be minimized or closed. */}
-      {licenseStatus && !licenseStatus.isLicensed && (
+      {/* Activation gate: once the free trial has ended, and until a valid license key is accepted, nothing else in
+          the app can be used. It sits below the title bar, so the window can still be minimized or closed. */}
+      {licenseStatus && !licenseStatus.isLicensed && !licenseStatus.isTrial && (
         <LicenseModal
           required
           status={licenseStatus}
@@ -1374,8 +1378,8 @@ export default function App() {
         />
       )}
 
-      {/* License details (only for an activated license; without one the gate above is shown) */}
-      {isLicenseModalOpen && licenseStatus?.isLicensed && (
+      {/* License details (for an activated license or a running trial; otherwise the gate above is shown) */}
+      {isLicenseModalOpen && (licenseStatus?.isLicensed || licenseStatus?.isTrial) && (
         <LicenseModal
           status={licenseStatus}
           onClose={() => setIsLicenseModalOpen(false)}

@@ -13,7 +13,7 @@ This is an agreement between you and the BoltGrab team ("we", "us") about the Bo
 
 BoltGrab is paid software. When you buy BoltGrab Pro you receive a license key. With a valid key we give you a personal, non-exclusive, non-transferable, lifetime license to install and use BoltGrab on up to 2 PCs that you own or control. The license is a one-time payment. There is no subscription and no renewal fee.
 
-BoltGrab does not run without an activated license key. There is no free trial.
+BoltGrab includes a free trial of 3 days with every feature of BoltGrab Pro. The 3 days are counted from the first time you open BoltGrab on a PC. To make sure that reinstalling does not start a new trial, BoltGrab remembers the date the trial began in its settings database, in a small marker file in your local application data folder, and in one entry in your user registry. These stay on your PC and are not sent to us. When the trial ends, BoltGrab does not download anything until you activate a license key.
 
 
 3. ACTIVATION AND LICENSE CHECKS
